@@ -6,9 +6,6 @@ import LocationPicker, { splitLocation, joinLocation } from '../components/Locat
 const OWNED_LABEL = { yes: 'Yes', no: 'No', not_sure: 'Not sure' };
 const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
 
-// Hide raw coordinates from the client table while keeping them in the database for admins
-const formatLocation = (loc) => (loc ? loc.replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/, '') : '-');
-
 export default function MyReports() {
   const { confirm, notify } = useDialog();
   const [reports, setReports] = useState([]);
@@ -65,9 +62,10 @@ export default function MyReports() {
   };
 
   const handleDelete = async (r) => {
+    const cleanAddr = splitLocation(r.location).address;
     const ok = await confirm({
       title: 'Delete this report?',
-      message: `Your report at "${formatLocation(r.location)}" will be removed. This cannot be undone.`,
+      message: `Your report at "${cleanAddr}" will be removed. This cannot be undone.`,
       confirmText: 'Delete',
       danger: true,
     });
@@ -101,15 +99,15 @@ export default function MyReports() {
               onChange={(loc) => setForm((prev) => ({ ...prev, location: loc }))}
             />
             <input
-            name="location"
-            placeholder="Pinned address will appear here (you can also add landmarks)"
-            value={splitLocation(form.location).address}
-            onChange={(e) => {
-              const { coords } = splitLocation(form.location);
-              setForm((prev) => ({ ...prev, location: joinLocation(e.target.value, coords) }));
-            }}
-            required
-          />
+              name="location"
+              placeholder="Location"
+              value={splitLocation(form.location).address}
+              onChange={(e) => {
+                const { coords } = splitLocation(form.location);
+                setForm((prev) => ({ ...prev, location: joinLocation(e.target.value, coords) }));
+              }}
+              required
+            />
           </label>
           <div className="form-grid two">
             <label>
@@ -159,8 +157,8 @@ export default function MyReports() {
               reports.map((r) => (
                 <tr key={r.id}>
                   <td>{r.photo ? <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" /> : '-'}</td>
-                  <td>{formatLocation(r.location)}</td>
-                  <td>{r.date_seen || '-'}</td>
+                  <td>{splitLocation(r.location).address || '-'}</td>
+                  <td className="nowrap">{r.date_seen || '-'}</td>
                   <td>{OWNED_LABEL[r.looks_owned]}</td>
                   <td><span className={badgeClass(r.status)}>{r.status}</span></td>
                   <td>{r.remarks || '-'}</td>

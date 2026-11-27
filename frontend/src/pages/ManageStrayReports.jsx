@@ -7,6 +7,37 @@ const STATUSES = ['Reported', 'Under Review', 'Possible Owner', 'Rescued', 'In S
 const OWNED_LABEL = { yes: 'Yes', no: 'No', not_sure: 'Not sure' };
 const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
 
+const REMARK_PRESETS = {
+  Reported: [
+    { label: 'Queued for verification', text: 'Report received and queued for shelter verification.' },
+  ],
+  'Under Review': [
+    { label: 'Team dispatched', text: 'Rescue team dispatched to the pinned location.' },
+    { label: 'Verifying location', text: 'Verifying location details and assessing cat condition.' },
+    { label: 'Coordinating with barangay', text: 'Coordinating with local barangay volunteers for rescue.' },
+  ],
+  'Possible Owner': [
+    { label: 'Has collar / well-fed', text: 'Cat appears well-fed/collared; checking neighborhood for owner.' },
+    { label: 'Owner verification period', text: 'Posted for owner verification period before opening for adoption.' },
+    { label: 'Contacting community', text: 'Contacting local community group to locate possible owner.' },
+  ],
+  Rescued: [
+    { label: 'Safely rescued', text: 'Safely rescued from location and brought in for care.' },
+    { label: 'At vet checkup', text: 'Rescued; currently undergoing initial veterinary checkup.' },
+    { label: 'Stabilized in care', text: 'Rescued and stabilized; preparing shelter profile.' },
+  ],
+  'In Shelter': [
+    { label: 'Admitted to shelter', text: 'Admitted to shelter care; receiving food, shelter, and observation.' },
+    { label: 'Vaccination & deworming', text: 'Undergoing vaccination and deworming before adoption listing.' },
+  ],
+  Rejected: [
+    { label: 'Duplicate report', text: 'Duplicate report already logged by another community member.' },
+    { label: 'Cat not found', text: 'Unable to locate the cat at the pinned address after inspection.' },
+    { label: 'Outside coverage area', text: 'Outside current shelter rescue coverage area.' },
+    { label: 'Unclear photo/location', text: 'Insufficient or unclear photo/location details to verify.' },
+  ],
+};
+
 function getMapsUrl(location) {
   const { address, coords } = splitLocation(location);
   const query = coords ? `${coords[0]},${coords[1]}` : address;
@@ -39,11 +70,14 @@ export default function ManageStrayReports() {
 
   useEffect(() => {
     const handleKey = (e) => {
-      if (e.key === 'Escape') setPreviewReport(null);
+      if (e.key === 'Escape') {
+        if (previewReport) setPreviewReport(null);
+        else setReviewing(null);
+      }
     };
-    if (previewReport) window.addEventListener('keydown', handleKey);
+    if (previewReport || reviewing) window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [previewReport]);
+  }, [previewReport, reviewing]);
 
   const handleFilter = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
   const resetFilters = () => {
@@ -89,6 +123,8 @@ export default function ManageStrayReports() {
     }
   };
 
+  const presets = REMARK_PRESETS[reviewForm.status] || [];
+
   return (
     <div>
       <div className="page-header">
@@ -102,6 +138,7 @@ export default function ManageStrayReports() {
       {previewReport && previewReport.photo && (
         <div
           className="modal-backdrop"
+          style={{ zIndex: 1050 }}
           onClick={() => setPreviewReport(null)}
           role="dialog"
           aria-modal="true"
@@ -145,47 +182,110 @@ export default function ManageStrayReports() {
         </div>
       )}
 
+      {/* Clean Review Modal */}
       {reviewing && (
-        <form className="cat-form" onSubmit={saveReview}>
-          <h3>Review Report #{reviewing.id}</h3>
-          <div className="review-preview-row">
-            {reviewing.photo && (
-              <img
-                src={UPLOADS_URL + reviewing.photo}
-                alt="stray"
-                className="review-thumb clickable"
-                title="Click to enlarge"
-                onClick={() => setPreviewReport(reviewing)}
-              />
-            )}
-            <div>
-              <p>
-                <strong>Location:</strong> {splitLocation(reviewing.location).address}{' '}
-                <a href={getMapsUrl(reviewing.location)} target="_blank" rel="noreferrer" className="map-ext-link">
-                  (Open in Google Maps ↗)
-                </a>
-              </p>
-              <p style={{ marginTop: 4 }}><strong>Description:</strong> {reviewing.description || '-'}</p>
+        <div
+          className="modal-backdrop"
+          onClick={() => setReviewing(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Review Report #${reviewing.id}`}
+        >
+          <form className="review-modal" onSubmit={saveReview} onClick={(e) => e.stopPropagation()}>
+            <div className="lightbox-head">
+              <div>
+                <span className="dash-eyebrow" style={{ marginBottom: 2 }}>Report Inspection</span>
+                <h3 style={{ margin: 0, fontSize: 19 }}>Review Report #{reviewing.id}</h3>
+              </div>
+              <button
+                type="button"
+                className="lightbox-close"
+                onClick={() => setReviewing(null)}
+                aria-label="Close review modal"
+              >
+                &times;
+              </button>
             </div>
-          </div>
-          {error && <p className="error">{error}</p>}
-          <label>
-            Status
-            <select value={reviewForm.status} onChange={(e) => setReviewForm({ ...reviewForm, status: e.target.value })}>
-              {STATUSES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </label>
-          <textarea
-            rows="3"
-            placeholder="Remarks (required for Rejected and Possible Owner)"
-            value={reviewForm.remarks}
-            onChange={(e) => setReviewForm({ ...reviewForm, remarks: e.target.value })}
-          />
-          <div className="form-row">
-            <button type="submit" className="btn">Save</button>
-            <button type="button" className="btn secondary" onClick={() => setReviewing(null)}>Cancel</button>
-          </div>
-        </form>
+
+            <div className="review-preview-row">
+              {reviewing.photo && (
+                <img
+                  src={UPLOADS_URL + reviewing.photo}
+                  alt="stray"
+                  className="review-thumb"
+                  title="Click to enlarge"
+                  onClick={() => setPreviewReport(reviewing)}
+                />
+              )}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ margin: 0, fontWeight: 600 }}>
+                  {splitLocation(reviewing.location).address}
+                </p>
+                <a href={getMapsUrl(reviewing.location)} target="_blank" rel="noreferrer" className="map-ext-link">
+                  Open in Google Maps ↗
+                </a>
+                <p className="muted" style={{ margin: '6px 0 0' }}>
+                  <strong>Notes:</strong> {reviewing.description || 'No description provided'}
+                </p>
+              </div>
+            </div>
+
+            {error && <p className="error">{error}</p>}
+
+            <div className="review-field-group">
+              <label className="review-label" htmlFor="review-status-select">Status</label>
+              <select
+                id="review-status-select"
+                className="review-select"
+                value={reviewForm.status}
+                onChange={(e) => setReviewForm({ ...reviewForm, status: e.target.value })}
+              >
+                {STATUSES.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </div>
+
+            {presets.length > 0 && (
+              <div className="preset-box">
+                <span className="preset-label">Quick Remarks (tap to insert)</span>
+                <div className="preset-chips">
+                  {presets.map((p) => (
+                    <button
+                      key={p.label}
+                      type="button"
+                      className={`preset-chip ${reviewForm.remarks === p.text ? 'active' : ''}`}
+                      onClick={() => setReviewForm({ ...reviewForm, remarks: p.text })}
+                    >
+                      + {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="review-field-group">
+              <label className="review-label" htmlFor="review-remarks-box">
+                Remarks {['Rejected', 'Possible Owner'].includes(reviewForm.status) ? '(required)' : '(optional)'}
+              </label>
+              <textarea
+                id="review-remarks-box"
+                className="review-textarea"
+                rows="3"
+                placeholder="Choose a quick remark above or write custom notes for the reporter..."
+                value={reviewForm.remarks}
+                onChange={(e) => setReviewForm({ ...reviewForm, remarks: e.target.value })}
+              />
+            </div>
+
+            <div className="review-modal-actions">
+              <button type="button" className="btn secondary" onClick={() => setReviewing(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn">
+                Save Decision
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       <div className="filter-bar">
@@ -250,7 +350,7 @@ export default function ManageStrayReports() {
                       Open in Google Maps ↗
                     </a>
                   </td>
-                  <td>{r.date_seen || '-'}</td>
+                  <td className="nowrap">{r.date_seen || '-'}</td>
                   <td>{OWNED_LABEL[r.looks_owned]}</td>
                   <td><span className={badgeClass(r.status)}>{r.status}</span></td>
                   <td>{r.remarks || '-'}</td>
