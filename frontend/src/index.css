@@ -328,6 +328,117 @@ body {
 .thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; }
 .badge { background: #eee; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-block; }
 
+.thumb-btn {
+  padding: 0;
+  border: 2px solid transparent;
+  background: transparent;
+  border-radius: 8px;
+  cursor: zoom-in;
+  display: inline-flex;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.thumb-btn:hover {
+  transform: scale(1.08);
+  border-color: var(--gold-dark);
+}
+
+.review-preview-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--page-bg);
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+.review-thumb {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: zoom-in;
+  flex-shrink: 0;
+}
+
+/* Responsive Photo Lightbox Modal */
+.lightbox-modal {
+  background: var(--white);
+  border-radius: 16px;
+  padding: 18px 20px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--border);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
+  animation: pop 0.18s ease;
+}
+.lightbox-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.lightbox-close {
+  background: var(--logo-bg);
+  border: 1px solid var(--border);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  color: var(--black);
+  flex-shrink: 0;
+}
+.lightbox-close:hover {
+  background: var(--gold);
+}
+.lightbox-img-wrap {
+  background: #1A1816;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 65vh;
+}
+.lightbox-img-wrap img {
+  max-width: 100%;
+  max-height: 65vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+}
+.lightbox-desc {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--gray);
+  background: var(--page-bg);
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+@media (max-width: 560px) {
+  .lightbox-modal {
+    padding: 14px;
+    max-height: 88vh;
+  }
+  .lightbox-img-wrap,
+  .lightbox-img-wrap img {
+    max-height: 55vh;
+  }
+  .review-preview-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 /* Forms & Cards */
 .cat-form {
   background: var(--white);
@@ -895,5 +1006,70 @@ body {
   }
   .toast {
     max-width: 100%;
+  }
+}
+
+/* Interactive Map Picker & Google Maps Links */
+.map-picker-box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--page-bg);
+  margin: 4px 0 6px;
+}
+.map-picker-toolbar {
+  display: flex;
+  gap: 8px;
+  padding: 10px;
+  background: var(--logo-bg);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.map-search-group {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 220px;
+}
+.map-search-group input {
+  flex: 1;
+  padding: 6px 10px !important;
+  font-size: 13px;
+}
+.map-canvas {
+  width: 100%;
+  height: 250px;
+  z-index: 1;
+}
+.map-picker-foot {
+  padding: 6px 12px;
+  background: var(--white);
+  border-top: 1px solid #EFE4D4;
+}
+.map-ext-link {
+  display: inline-block;
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold-dark);
+  text-decoration: none;
+}
+.map-ext-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+  .map-canvas {
+    height: 200px;
+  }
+  .map-picker-toolbar .btn {
+    width: 100%;
+  }
+  .map-search-group {
+    width: 100%;
+  }
+  .map-search-group .btn {
+    width: auto;
   }
 }

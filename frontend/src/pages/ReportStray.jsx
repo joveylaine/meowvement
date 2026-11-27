@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useDialog } from '../components/DialogProvider';
+import LocationPicker, { splitLocation, joinLocation } from '../components/LocationPicker';
 
 export default function ReportStray() {
-  const { confirm, notify } = useDialog();
+  const { notify } = useDialog();
   const navigate = useNavigate();
   const [form, setForm] = useState({ location: '', date_seen: '', looks_owned: '', description: '' });
   const [photo, setPhoto] = useState(null);
@@ -31,16 +32,38 @@ export default function ReportStray() {
 
   return (
     <div>
-      <h2>Report a Stray</h2>
-      <p>Tell us where you saw the cat. The shelter staff will review your report.</p>
+      <div className="page-header">
+        <div>
+          <span className="dash-eyebrow">Community Rescue</span>
+          <h2>Report a Stray</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Pin the location on the map or use your GPS so shelter staff can locate the cat quickly.
+          </p>
+        </div>
+      </div>
 
       <form className="cat-form" onSubmit={handleSubmit}>
         {error && <p className="error">{error}</p>}
 
-        <input name="location" placeholder="Where did you see the cat? (street, barangay, landmark)"
-          value={form.location} onChange={handleChange} required />
+        <label>
+          Location (pin on map or edit landmark details below)
+          <LocationPicker
+            value={form.location}
+            onChange={(loc) => setForm((prev) => ({ ...prev, location: loc }))}
+          />
+          <input
+            name="location"
+            placeholder="Pinned address will appear here (you can also add landmarks)"
+            value={splitLocation(form.location).address}
+            onChange={(e) => {
+              const { coords } = splitLocation(form.location);
+              setForm((prev) => ({ ...prev, location: joinLocation(e.target.value, coords) }));
+            }}
+            required
+          />
+        </label>
 
-                <div className="form-grid two">
+        <div className="form-grid two">
           <label>
             Date seen (required)
             <input type="date" name="date_seen" max={today} value={form.date_seen} onChange={handleChange} required />
@@ -56,8 +79,14 @@ export default function ReportStray() {
           </label>
         </div>
 
-        <textarea name="description" rows="4" placeholder="Describe the cat (required: color, size, condition, injuries)"
-          value={form.description} onChange={handleChange} required />
+        <textarea
+          name="description"
+          rows="4"
+          placeholder="Describe the cat (required: color, size, condition, injuries)"
+          value={form.description}
+          onChange={handleChange}
+          required
+        />
 
         <label>
           Photo (required, JPG, PNG, WEBP, max 2 MB){' '}

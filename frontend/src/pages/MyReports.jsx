@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import api, { UPLOADS_URL } from '../api';
 import { useDialog } from '../components/DialogProvider';
+import LocationPicker, { splitLocation, joinLocation } from '../components/LocationPicker';
 
 const OWNED_LABEL = { yes: 'Yes', no: 'No', not_sure: 'Not sure' };
 const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
+
+// Hide raw coordinates from the client table while keeping them in the database for admins
+const formatLocation = (loc) => (loc ? loc.replace(/\s*\(-?\d+\.\d+,\s*-?\d+\.\d+\)/, '') : '-');
 
 export default function MyReports() {
   const { confirm, notify } = useDialog();
@@ -32,8 +36,10 @@ export default function MyReports() {
   const openEdit = (r) => {
     setEditing(r);
     setForm({
-      location: r.location, date_seen: r.date_seen || '',
-      looks_owned: r.looks_owned, description: r.description || '',
+      location: r.location,
+      date_seen: r.date_seen || '',
+      looks_owned: r.looks_owned,
+      description: r.description || '',
     });
     setPhoto(null);
     setError('');
@@ -50,6 +56,7 @@ export default function MyReports() {
 
     try {
       await api.put(`/stray-reports/${editing.id}`, data);
+      notify('Report updated.');
       setEditing(null);
       loadReports();
     } catch (err) {
@@ -60,7 +67,7 @@ export default function MyReports() {
   const handleDelete = async (r) => {
     const ok = await confirm({
       title: 'Delete this report?',
-      message: `Your report at "${r.location}" will be removed. This cannot be undone.`,
+      message: `Your report at "${formatLocation(r.location)}" will be removed. This cannot be undone.`,
       confirmText: 'Delete',
       danger: true,
     });
@@ -76,13 +83,34 @@ export default function MyReports() {
 
   return (
     <div>
-      <h2>My Reports</h2>
+      <div className="page-header">
+        <div>
+          <span className="dash-eyebrow">Member Activity</span>
+          <h2>My Reports</h2>
+        </div>
+      </div>
 
       {editing && (
         <form className="cat-form" onSubmit={handleSave}>
           <h3>Edit Report</h3>
           {error && <p className="error">{error}</p>}
-          <input name="location" placeholder="Location" value={form.location} onChange={handleChange} required />
+          <label>
+            Location
+            <LocationPicker
+              value={form.location}
+              onChange={(loc) => setForm((prev) => ({ ...prev, location: loc }))}
+            />
+            <input
+            name="location"
+            placeholder="Pinned address will appear here (you can also add landmarks)"
+            value={splitLocation(form.location).address}
+            onChange={(e) => {
+              const { coords } = splitLocation(form.location);
+              setForm((prev) => ({ ...prev, location: joinLocation(e.target.value, coords) }));
+            }}
+            required
+          />
+          </label>
           <div className="form-grid two">
             <label>
               Date seen (required)
@@ -111,40 +139,47 @@ export default function MyReports() {
 
       {listError && <p className="error">{listError}</p>}
 
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>Photo</th><th>Location</th><th>Date seen</th><th>Looks owned</th>
-            <th>Status</th><th>Shelter remarks</th><th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {reports.length === 0 ? (
-            <tr><td colSpan="7">You have not reported any strays yet</td></tr>
-          ) : (
-            reports.map((r) => (
-              <tr key={r.id}>
-                <td>{r.photo ? <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" /> : '-'}</td>
-                <td>{r.location}</td>
-                <td>{r.date_seen || '-'}</td>
-                <td>{OWNED_LABEL[r.looks_owned]}</td>
-                <td><span className={badgeClass(r.status)}>{r.status}</span></td>
-                <td>{r.remarks || '-'}</td>
-                <td>
-                  {r.status === 'Reported' ? (
-                    <>
-                      <button className="btn small" onClick={() => openEdit(r)}>Edit</button>{' '}
-                      <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
-                    </>
-                  ) : (
-                    <span className="muted">Locked</span>
-                  )}
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Photo</th>
+              <th>Location</th>
+              <th>Date Seen</th>
+              <th>Looks Owned</th>
+              <th>Status</th>
+              <th>Shelter Remarks</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {reports.length === 0 ? (
+              <tr><td colSpan="7" className="muted">You have not reported any strays yet</td></tr>
+            ) : (
+              reports.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.photo ? <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" /> : '-'}</td>
+                  <td>{formatLocation(r.location)}</td>
+                  <td>{r.date_seen || '-'}</td>
+                  <td>{OWNED_LABEL[r.looks_owned]}</td>
+                  <td><span className={badgeClass(r.status)}>{r.status}</span></td>
+                  <td>{r.remarks || '-'}</td>
+                  <td>
+                    {r.status === 'Reported' ? (
+                      <>
+                        <button className="btn small" onClick={() => openEdit(r)}>Edit</button>{' '}
+                        <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
+                      </>
+                    ) : (
+                      <span className="muted">Locked</span>
+                    )}
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
