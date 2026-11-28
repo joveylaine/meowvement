@@ -1259,3 +1259,724 @@ body {
 .empty-state-action {
   margin-top: 16px;
 }
+
+/* Manage Cats Modal, Photo Upload Preview & Card Summary */
+.cat-modal {
+  max-width: 660px;
+}
+
+.cat-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 14px;
+}
+
+.review-input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #D6C9B6;
+  border-radius: 9px;
+  background: var(--white);
+  font-family: inherit;
+  font-size: 13.5px;
+  color: var(--black);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.review-input:focus {
+  outline: none;
+  border-color: var(--gold-dark);
+  box-shadow: 0 0 0 3px rgba(240, 182, 90, 0.25);
+}
+
+.cat-upload-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--page-bg);
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.cat-upload-preview,
+.cat-upload-placeholder {
+  width: 82px;
+  height: 82px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+
+.cat-upload-preview {
+  object-fit: cover;
+}
+
+.cat-upload-placeholder {
+  background: var(--logo-bg);
+  color: var(--gray);
+  font-size: 11.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.file-pick-btn {
+  display: inline-block;
+  cursor: pointer;
+}
+
+.toggle-pill-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #D6C9B6;
+  background: var(--white);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.toggle-pill input {
+  display: none;
+}
+
+.toggle-pill.checked {
+  background: #D8F2E3;
+  border-color: #2E9E5B;
+  color: #196B3B;
+}
+
+.cat-card-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.45;
+}
+
+@media (max-width: 560px) {
+  .cat-modal-grid {
+    grid-template-columns: 1fr;
+  }
+  .cat-upload-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Aligned Structured Checklist Grid (Report a Stray) */
+.check-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.check-count {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #196B3B;
+  background: #D8F2E3;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+.check-group + .check-group {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #E2D6C3;
+}
+
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cat-form .check-tile {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 8px;
+  margin: 0;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid #D6C9B6;
+  background: var(--white);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--black);
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.25;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.cat-form .check-tile input {
+  display: none;
+}
+
+.check-box {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  border: 1.5px solid #C7B9A5;
+  background: var(--page-bg);
+  color: var(--white);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.check-text {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.cat-form .check-tile.checked {
+  background: #EDF9F2;
+  border-color: #2E9E5B;
+  color: #14532D;
+  font-weight: 600;
+}
+
+.cat-form .check-tile.checked .check-box {
+  background: #2E9E5B;
+  border-color: #2E9E5B;
+}
+
+@media (min-width: 768px) {
+  .check-header {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .check-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cat-form .file-pick-btn {
+  display: inline-block;
+  width: auto;
+}
+
+/* Compact Choose Photo Button & Thank You Confirmation Modal */
+.cat-form .file-pick-btn {
+  display: inline-block;
+  width: auto;
+}
+
+.thankyou-modal {
+  max-width: 460px;
+  text-align: center;
+  align-items: center;
+  padding: 28px 24px;
+}
+
+.thankyou-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: #D8F2E3;
+  color: #196B3B;
+  border: 2px solid #2E9E5B;
+  font-size: 26px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+}
+
+.thankyou-summary {
+  width: 100%;
+  text-align: left;
+  background: var(--page-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.thankyou-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+/* Custom Cat-Themed Confirmation Dialog & Toasts */
+.mv-dialog {
+  position: relative;
+  width: 100%;
+  max-width: 420px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 26px 24px 24px;
+  box-shadow: 0 20px 45px rgba(34, 24, 12, 0.2);
+  text-align: center;
+  animation: mvDialogPop 0.16s ease-out;
+}
+
+@keyframes mvDialogPop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mv-dialog-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.mv-dialog-cat {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--logo-bg);
+  border: 1px solid #E6D2AE;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mv-dialog-cat.danger {
+  background: #FDF1EC;
+  border-color: #EBC8BC;
+}
+
+.mv-dialog-heading {
+  width: 100%;
+  text-align: center;
+}
+
+.mv-dialog-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9A6300;
+  margin-bottom: 3px;
+}
+
+.mv-dialog-eyebrow.danger {
+  color: #B84232;
+}
+
+.mv-dialog-heading h3 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--black);
+  line-height: 1.3;
+}
+
+.mv-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  background: transparent;
+  border: none;
+  color: var(--gray);
+  font-size: 22px;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.mv-dialog-close:hover {
+  background: var(--page-bg);
+  color: var(--black);
+}
+
+.mv-dialog-body {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--page-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #4A4035;
+  text-align: center;
+}
+
+.mv-dialog-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.mv-dialog-actions .btn {
+  min-width: 112px;
+}
+
+/* Custom Branded Toasts */
+.mv-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--white);
+  color: var(--black);
+  border: 1px solid var(--border);
+  border-left: 4px solid #2E9E5B;
+  padding: 11px 14px;
+  border-radius: 11px;
+  box-shadow: 0 10px 25px rgba(34, 24, 12, 0.14);
+  font-size: 13.5px;
+  font-weight: 500;
+  max-width: 340px;
+}
+
+.mv-toast.error {
+  border-left-color: #C93B2B;
+}
+
+.mv-toast-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #D8F2E3;
+  color: #196B3B;
+  font-size: 12px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mv-toast.error .mv-toast-dot {
+  background: #FDECEA;
+  color: #C93B2B;
+}
+
+/* Interactive Turn-Around Cat Empty State (My Reports) */
+.reports-empty-card {
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 34px 20px 30px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.reports-empty-title {
+  margin: 6px 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--black);
+}
+
+.turn-cat-stage {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 6px;
+  outline: none;
+}
+
+.turn-cat-bubble {
+  background: var(--page-bg);
+  border: 1px solid var(--border);
+  color: var(--gray);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 4px;
+  transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.2s;
+}
+
+.turn-cat-stage:hover .turn-cat-bubble {
+  border-color: #D9B77B;
+  color: var(--black);
+}
+
+.turn-cat-stage.is-turned .turn-cat-bubble {
+  background: #FFF3DC;
+  border-color: #E6C17A;
+  color: #7A4E00;
+}
+
+.turn-cat-avatar {
+  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.turn-cat-stage:hover .turn-cat-avatar {
+  transform: translateY(-2px);
+}
+
+.turn-cat-stage.is-turned .turn-cat-avatar {
+  animation: catTurnHop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes catTurnHop {
+  0% {
+    transform: scaleX(0.35) translateY(-6px);
+  }
+  65% {
+    transform: scaleX(1.06) translateY(0);
+  }
+  100% {
+    transform: scaleX(1) translateY(0);
+  }
+}
+
+.cat-tail-swish {
+  transform-origin: 74px 92px;
+  animation: tailSwish 2.6s ease-in-out infinite;
+}
+
+@keyframes tailSwish {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+
+/* Auto-growing Fixed-Width Notes Field (Report a Stray) */
+.cat-form textarea.auto-grow-notes {
+  min-height: 44px;
+  height: 44px;
+  padding: 10px 12px;
+  line-height: 1.45;
+  resize: none;
+  overflow: hidden;
+}
+
+/* Enhanced Rescue Report Receipt Modal */
+.mv-receipt-modal {
+  width: 100%;
+  max-width: 470px;
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 24px 24px 22px;
+  box-shadow: 0 22px 48px rgba(34, 24, 12, 0.22);
+  text-align: left;
+  animation: mvDialogPop 0.18s ease-out;
+}
+
+.mv-receipt-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: #EDF9F2;
+  color: #196B3B;
+  border: 1px solid #BCE5CC;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 4px 11px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+
+.mv-receipt-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #2E9E5B;
+}
+
+.mv-receipt-title {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--black);
+  line-height: 1.25;
+}
+
+.mv-receipt-sub {
+  margin: 0 0 16px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--gray);
+}
+
+.mv-receipt-card {
+  background: var(--page-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+
+.mv-receipt-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.mv-receipt-thumb {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.mv-receipt-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mv-receipt-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mv-receipt-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--gray);
+}
+
+.mv-receipt-val {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--black);
+  line-height: 1.35;
+}
+
+.mv-receipt-tags-wrap {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed #DFD2BE;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mv-receipt-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.mv-receipt-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #5E4520;
+  background: #FFF3DC;
+  border: 1px solid #EBD3A5;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.mv-receipt-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mv-receipt-actions .btn {
+  width: 100%;
+  justify-content: center;
+}
+
+/* Fix Status Pill Alignment (Report Submitted Receipt) */
+.mv-receipt-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.3;
+  padding: 5px 12px;
+}
+
+.mv-receipt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Optical Center Fix for Report Submitted Status Pill */
+.mv-receipt-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  line-height: 1;
+  padding: 6px 12px;
+}
+
+.mv-receipt-status span:last-child {
+  display: inline-block;
+  line-height: 1;
+  transform: translateY(0.5px);
+}
+
+.mv-receipt-dot {
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Transparent Empty State Container (My Reports) */
+.reports-empty-card {
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 44px 20px 32px;
+}
+
+.turn-cat-bubble {
+  background: var(--white);
+}

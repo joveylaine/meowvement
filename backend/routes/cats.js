@@ -59,7 +59,7 @@ function validate(b) {
 
 // READ (list with search and filters). Clients only see Available cats.
 router.get('/', verifyToken, async (req, res) => {
-  const { search = '', breed = '', gender = '', status = '' } = req.query;
+  const { search = '', breed = '', color = '', gender = '', status = '' } = req.query;
 
   let sql = `
     SELECT c.*, b.breed_name AS breed
@@ -75,12 +75,16 @@ router.get('/', verifyToken, async (req, res) => {
     params.push(status);
   }
   if (search) {
-    sql += ' AND (c.name LIKE ? OR c.color LIKE ?)';
-    params.push(`%${search}%`, `%${search}%`);
+    sql += ' AND (c.name LIKE ? OR c.color LIKE ? OR c.description LIKE ?)';
+    params.push(`%${search}%`, `%${search}%`, `%${search}%`);
   }
   if (breed) {
     sql += ' AND c.breed_id = ?';
     params.push(breed);
+  }
+  if (color) {
+    sql += ' AND c.color = ?';
+    params.push(color);
   }
   if (gender) {
     sql += ' AND c.gender = ?';

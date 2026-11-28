@@ -51,22 +51,46 @@ export function DialogProvider({ children }) {
       {dialog && (
         <div className="modal-backdrop" onClick={() => close(false)}>
           <div
-            className="modal"
+            className="mv-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="modal-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={dialog.danger ? 'modal-icon danger' : 'modal-icon'}>
-              {dialog.danger ? '!' : '?'}
+            <div className="mv-dialog-top">
+              <div className="mv-dialog-heading">
+                <span className={`mv-dialog-eyebrow ${dialog.danger ? 'danger' : ''}`}>
+                  {dialog.danger ? 'Please Confirm' : 'Meowvement'}
+                </span>
+                <h3 id="modal-title">{dialog.title}</h3>
+              </div>
+
+              <button
+                type="button"
+                className="mv-dialog-close"
+                onClick={() => close(false)}
+                aria-label="Close dialog"
+              >
+                &times;
+              </button>
             </div>
-            <h3 id="modal-title">{dialog.title}</h3>
-            {dialog.message && <p>{dialog.message}</p>}
-            <div className="modal-actions">
-              <button className="btn secondary" onClick={() => close(false)}>
+
+            {dialog.message && (
+              <div className="mv-dialog-body">
+                {dialog.message}
+              </div>
+            )}
+
+            <div className="mv-dialog-actions">
+              <button type="button" className="btn secondary" onClick={() => close(false)}>
                 {dialog.cancelText}
               </button>
-              <button className={dialog.danger ? 'btn danger' : 'btn'} onClick={() => close(true)} autoFocus>
+              <button
+                type="button"
+                className={dialog.danger ? 'btn danger' : 'btn'}
+                onClick={() => close(true)}
+                autoFocus
+              >
                 {dialog.confirmText}
               </button>
             </div>
@@ -76,8 +100,11 @@ export function DialogProvider({ children }) {
 
       <div className="toast-stack" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className={t.type === 'error' ? 'toast error' : 'toast'}>
-            {t.message}
+          <div key={t.id} className={`mv-toast ${t.type === 'error' ? 'error' : ''}`}>
+            <span className="mv-toast-dot" aria-hidden="true">
+              {t.type === 'error' ? '!' : '✓'}
+            </span>
+            <span>{t.message}</span>
           </div>
         ))}
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import api, { UPLOADS_URL } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import LocationPicker, { splitLocation, joinLocation } from '../components/LocationPicker';
@@ -9,8 +10,117 @@ const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`
 const ACTIVE_STATUSES = ['Reported', 'Under Review', 'Possible Owner'];
 const COMPLETED_STATUSES = ['Rescued', 'In Shelter', 'Rejected'];
 
+function InteractiveTurnCat() {
+  const [turned, setTurned] = useState(false);
+
+  return (
+    <div
+      className={`turn-cat-stage ${turned ? 'is-turned' : ''}`}
+      onClick={() => setTurned((prev) => !prev)}
+      role="button"
+      tabIndex={0}
+      aria-pressed={turned}
+      aria-label={turned ? 'Cat facing you. Click to turn away.' : 'Cat turned away. Click to call the cat.'}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setTurned((prev) => !prev);
+        }
+      }}
+    >
+      <div className="turn-cat-bubble">
+        {turned ? 'Meow! Spotted a stray?' : 'pspsps... tap me'}
+      </div>
+
+      <div className="turn-cat-avatar">
+        {!turned ? (
+          <svg width="110" height="110" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <ellipse cx="60" cy="104" rx="30" ry="6" fill="#E6DAC6" />
+            <path
+              className="cat-tail-swish"
+              d="M74 92C92 92 101 80 96 67C92 57 83 61 86 70C88 77 82 83 72 84"
+              stroke="#2B241D"
+              strokeWidth="7.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M36 99C36 74 44 58 60 58C76 58 84 74 84 99C84 102 81 104 77 104H43C39 104 36 102 36 99Z"
+              fill="#2B241D"
+            />
+            <path
+              d="M52 67C56 64 64 64 68 67"
+              stroke="#463B30"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            />
+            <path
+              d="M41 44L38 24L51 34C53.8 33.2 56.8 32.8 60 32.8C63.2 32.8 66.2 33.2 69 34L82 24L79 44C81.6 47.2 83 51 83 55.2C83 65.5 72.8 72 60 72C47.2 72 37 65.5 37 55.2C37 51 38.4 47.2 41 44Z"
+              fill="#2B241D"
+            />
+            <path
+              d="M55 48L60 44L65 48"
+              stroke="#463B30"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : (
+          <svg width="110" height="110" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+            <ellipse cx="60" cy="104" rx="30" ry="6" fill="#E6DAC6" />
+            <path
+              className="cat-tail-swish"
+              d="M78 94C93 93 100 83 96 73"
+              stroke="#2B241D"
+              strokeWidth="7"
+              strokeLinecap="round"
+            />
+            <path
+              d="M37 99C37 75 45 60 60 60C75 60 83 75 83 99C83 102 80 104 76 104H44C40 104 37 102 37 99Z"
+              fill="#2B241D"
+            />
+            <path
+              d="M52 72C52 67 68 67 68 72C68 80 64 86 60 86C56 86 52 80 52 72Z"
+              fill="#F5EAD6"
+            />
+            <ellipse cx="50" cy="101" rx="6.5" ry="4" fill="#3B3128" />
+            <ellipse cx="70" cy="101" rx="6.5" ry="4" fill="#3B3128" />
+            <path
+              d="M40 44L37 23L51 33.5C53.8 32.7 56.8 32.3 60 32.3C63.2 32.3 66.2 32.7 69 33.5L83 23L80 44C82.6 47.2 84 51 84 55.2C84 65.5 73.3 72 60 72C46.7 72 36 65.5 36 55.2C36 51 37.4 47.2 40 44Z"
+              fill="#2B241D"
+            />
+            <path d="M43 40L41.5 29L50 35.5Z" fill="#F0B65A" />
+            <path d="M77 40L78.5 29L70 35.5Z" fill="#F0B65A" />
+            <ellipse cx="50.5" cy="51.5" rx="4.2" ry="4.8" fill="#F6C86E" />
+            <ellipse cx="69.5" cy="51.5" rx="4.2" ry="4.8" fill="#F6C86E" />
+            <ellipse cx="50.5" cy="51.5" rx="2" ry="3.4" fill="#1E1914" />
+            <ellipse cx="69.5" cy="51.5" rx="2" ry="3.4" fill="#1E1914" />
+            <circle cx="49.3" cy="50" r="1.1" fill="#FFFDF9" />
+            <circle cx="68.3" cy="50" r="1.1" fill="#FFFDF9" />
+            <path d="M58 57.5H62L60 60Z" fill="#F29B8E" />
+            <path
+              d="M55.5 61.5C57 63.2 59 63.2 60 61.2C61 63.2 63 63.2 64.5 61.5"
+              stroke="#F5EAD6"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+            />
+            <path
+              d="M30 53.5H41M31 58H41M79 53.5H90M79 58H89"
+              stroke="#2B241D"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function MyReports() {
   const { confirm, notify } = useDialog();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [reports, setReports] = useState([]);
   const [tab, setTab] = useState('active');
   const [editing, setEditing] = useState(null);
@@ -18,6 +128,7 @@ export default function MyReports() {
   const [photo, setPhoto] = useState(null);
   const [error, setError] = useState('');
   const [listError, setListError] = useState('');
+  const [submittedInfo, setSubmittedInfo] = useState(location.state?.submittedReport || null);
   const today = new Date().toISOString().split('T')[0];
 
   const loadReports = async () => {
@@ -33,6 +144,17 @@ export default function MyReports() {
   useEffect(() => {
     loadReports();
   }, []);
+
+  useEffect(() => {
+    if (location.state?.submittedReport) {
+      setSubmittedInfo(location.state.submittedReport);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location, navigate]);
+
+  const closeReceipt = () => {
+    setSubmittedInfo(null);
+  };
 
   const openEdit = (r) => {
     setEditing(r);
@@ -101,14 +223,96 @@ export default function MyReports() {
 
   return (
     <div>
+      {/* Rescue Report Receipt Modal shown directly over My Reports */}
+      {submittedInfo && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="receipt-title"
+          onClick={closeReceipt}
+        >
+          <div className="mv-receipt-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="mv-receipt-status">
+              <span className="mv-receipt-dot" aria-hidden="true" />
+              <span>Report Submitted &middot; Pending Shelter Review</span>
+            </div>
+
+            <h3 id="receipt-title" className="mv-receipt-title">
+              Thank you for looking out for a stray!
+            </h3>
+            <p className="mv-receipt-sub">
+              Your report is now listed in your reports below. Shelter staff will review the pinned
+              location and update your status soon.
+            </p>
+
+            <div className="mv-receipt-card">
+              <div className="mv-receipt-main">
+                {submittedInfo.preview && (
+                  <img
+                    src={submittedInfo.preview}
+                    alt="Reported stray"
+                    className="mv-receipt-thumb"
+                  />
+                )}
+                <div className="mv-receipt-meta">
+                  <div className="mv-receipt-row">
+                    <span className="mv-receipt-label">Pinned Location</span>
+                    <span className="mv-receipt-val">
+                      {submittedInfo.address || 'Pinned map coordinates'}
+                    </span>
+                  </div>
+                  <div className="mv-receipt-row">
+                    <span className="mv-receipt-label">Date Seen</span>
+                    <span className="mv-receipt-val">{submittedInfo.date_seen}</span>
+                  </div>
+                </div>
+              </div>
+
+              {submittedInfo.tags?.length > 0 && (
+                <div className="mv-receipt-tags-wrap">
+                  <span className="mv-receipt-label">Noted Details</span>
+                  <div className="mv-receipt-tags">
+                    {submittedInfo.tags.map((tag) => (
+                      <span key={tag} className="mv-receipt-tag">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="mv-receipt-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={closeReceipt}
+              >
+                Done
+              </button>
+              <button
+                type="button"
+                className="btn secondary"
+                onClick={() => navigate('/cats')}
+              >
+                Browse Cats
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="page-header">
         <div>
           <span className="dash-eyebrow">Member Activity</span>
           <h2>My Reports</h2>
         </div>
+        <Link className="btn small" to="/report-stray">
+          + Report a Stray
+        </Link>
       </div>
 
-      {/* Active vs. History Filter Tabs (reuses existing .tabs & .tab styles in index.css) */}
       <div className="tabs">
         <button
           type="button"
@@ -182,24 +386,30 @@ export default function MyReports() {
 
       {listError && <p className="error">{listError}</p>}
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Photo</th>
-              <th>Location</th>
-              <th>Date Seen</th>
-              <th>Looks Owned</th>
-              <th>Status</th>
-              <th>Shelter Remarks</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {filteredReports.length === 0 ? (
-              <tr><td colSpan="7" className="muted">{emptyMessage}</td></tr>
-            ) : (
-              filteredReports.map((r) => (
+      {filteredReports.length === 0 ? (
+        <div className="reports-empty-card">
+          <InteractiveTurnCat />
+          <p className="reports-empty-title">{emptyMessage}</p>
+          <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
+            See a cat in need around your neighborhood? Use the <strong>+ Report a Stray</strong> button above.
+          </p>
+        </div>
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>Location</th>
+                <th>Date Seen</th>
+                <th>Looks Owned</th>
+                <th>Status</th>
+                <th>Shelter Remarks</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredReports.map((r) => (
                 <tr key={r.id}>
                   <td>{r.photo ? <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" /> : '-'}</td>
                   <td>{splitLocation(r.location).address || '-'}</td>
@@ -224,11 +434,11 @@ export default function MyReports() {
                     )}
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

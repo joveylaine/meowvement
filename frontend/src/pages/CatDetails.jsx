@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import api, { UPLOADS_URL } from '../api';
-import { useDialog } from '../components/DialogProvider';
 
 export default function CatDetails() {
-  const { confirm, notify } = useDialog();
   const { id } = useParams();
   const [cat, setCat] = useState(null);
   const [error, setError] = useState('');
@@ -20,7 +18,7 @@ export default function CatDetails() {
 
   return (
     <div>
-      <Link to="/cats">&larr; Back to cats</Link>
+      <Link to="/cats" className="terms-back">&larr; Back to cats</Link>
       <div className="cat-detail">
         {cat.photo ? (
           <img src={UPLOADS_URL + cat.photo} alt={cat.name} />
@@ -28,15 +26,26 @@ export default function CatDetails() {
           <div className="no-photo big">No photo</div>
         )}
         <div className="cat-detail-info">
+          <span className="dash-eyebrow">Ready for Adoption</span>
           <h2>{cat.name}</h2>
-          <p><strong>Breed:</strong> {cat.breed || 'Unknown'}</p>
-          <p><strong>Gender:</strong> {cat.gender}</p>
-          <p><strong>Age:</strong> {cat.age || 'Unknown'}</p>
-          <p><strong>Color:</strong> {cat.color || 'Unknown'}</p>
-          <p><strong>Vaccinated:</strong> {cat.vaccinated ? 'Yes' : 'No'}</p>
-          <p><strong>Spayed / Neutered:</strong> {cat.neutered ? 'Yes' : 'No'}</p>
-          <p><strong>About:</strong> {cat.description || 'No description yet.'}</p>
-          <Link className="btn" to={`/cats/${cat.id}/adopt`}>Adopt this cat</Link>
+
+          <div className="tags" style={{ marginBottom: 14 }}>
+            <span className="badge">{cat.gender}</span>
+            {cat.age && <span className="badge">{cat.age.split(' (')[0]}</span>}
+            {cat.color && <span className="badge">{cat.color}</span>}
+            {cat.vaccinated ? <span className="badge status-rescued">Vaccinated</span> : null}
+            {cat.neutered ? <span className="badge status-rescued">Spayed / Neutered</span> : null}
+          </div>
+
+          <p style={{ lineHeight: 1.65 }}>{cat.description || 'No description yet.'}</p>
+
+          <div className="agreement" style={{ marginTop: 14 }}>
+            <p><strong>Age Group:</strong> {cat.age || 'Unknown'}</p>
+            <p><strong>Coat &amp; Appearance:</strong> {cat.color || 'Unknown'}{cat.breed ? ` (${cat.breed})` : ''}</p>
+            <p><strong>Medical Status:</strong> {cat.vaccinated ? 'Vaccinated' : 'Needs vaccination'} &bull; {cat.neutered ? 'Spayed / Neutered' : 'Not yet neutered'}</p>
+          </div>
+
+          <Link className="btn" to={`/cats/${cat.id}/adopt`}>Adopt {cat.name}</Link>
         </div>
       </div>
     </div>
