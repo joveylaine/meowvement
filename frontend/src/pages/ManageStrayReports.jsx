@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react';
 import api, { UPLOADS_URL } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import { splitLocation } from '../components/LocationPicker';
+import EmptyState from '../components/EmptyState';
 
 const STATUSES = ['Reported', 'Under Review', 'Possible Owner', 'Rescued', 'In Shelter', 'Rejected'];
+const ACTIVE_STATUSES = ['Reported', 'Under Review', 'Possible Owner'];
+const COMPLETED_STATUSES = ['Rescued', 'In Shelter', 'Rejected'];
+
 const OWNED_LABEL = { yes: 'Yes', no: 'No', not_sure: 'Not sure' };
 const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
 
@@ -47,6 +51,7 @@ function getMapsUrl(location) {
 export default function ManageStrayReports() {
   const { confirm, notify } = useDialog();
   const [reports, setReports] = useState([]);
+  const [tab, setTab] = useState('active');
   const [filters, setFilters] = useState({ search: '', status: '' });
   const [reviewing, setReviewing] = useState(null);
   const [reviewForm, setReviewForm] = useState({ status: 'Under Review', remarks: '' });
@@ -78,6 +83,15 @@ export default function ManageStrayReports() {
     if (previewReport || reviewing) window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [previewReport, reviewing]);
+
+  const handleTabChange = (nextTab) => {
+    setTab(nextTab);
+    if (filters.status) {
+      const updated = { ...filters, status: '' };
+      setFilters(updated);
+      loadReports(updated);
+    }
+  };
 
   const handleFilter = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
   const resetFilters = () => {
@@ -123,6 +137,37 @@ export default function ManageStrayReports() {
     }
   };
 
+  const activeCount = reports.filter((r) => ACTIVE_STATUSES.includes(r.status)).length;
+  const completedCount = reports.filter((r) => COMPLETED_STATUSES.includes(r.status)).length;
+
+  const visibleReports = reports.filter((r) => {
+    if (tab === 'active') return ACTIVE_STATUSES.includes(r.status);
+    if (tab === 'completed') return COMPLETED_STATUSES.includes(r.status);
+    return true;
+  });
+
+  const statusDropdownOptions =
+    tab === 'active'
+      ? ACTIVE_STATUSES
+      : tab === 'completed'
+        ? COMPLETED_STATUSES
+        : STATUSES;
+
+  const hasActiveFilter = Boolean(filters.search.trim() || filters.status);
+
+  const emptyTitle =
+    tab === 'active'
+      ? 'No active stray reports needing action'
+      : tab === 'completed'
+        ? 'No rescued or closed reports yet'
+        : 'No stray reports found';
+
+  const emptySubtitle = hasActiveFilter
+    ? 'No reports matched your current search or status filter.'
+    : tab === 'active'
+      ? 'All community reports have been reviewed or rescued. Check back when new sightings come in!'
+      : 'Completed rescues and closed reports will appear here once updated.';
+
   const presets = REMARK_PRESETS[reviewForm.status] || [];
 
   return (
@@ -132,6 +177,31 @@ export default function ManageStrayReports() {
           <span className="dash-eyebrow">Shelter Operations</span>
           <h2>Manage Stray Reports</h2>
         </div>
+      </div>
+
+      {/* Active Queue vs. Rescued/Closed History Tabs */}
+      <div className="tabs">
+        <button
+          type="button"
+          className={`tab ${tab === 'active' ? 'active' : ''}`}
+          onClick={() => handleTabChange('active')}
+        >
+          Active Queue ({activeCount})
+        </button>
+        <button
+          type="button"
+          className={`tab ${tab === 'completed' ? 'active' : ''}`}
+          onClick={() => handleTabChange('completed')}
+        >
+          Rescued &amp; Closed ({completedCount})
+        </button>
+        <button
+          type="button"
+          className={`tab ${tab === 'all' ? 'active' : ''}`}
+          onClick={() => handleTabChange('all')}
+        >
+          All Reports ({reports.length})
+        </button>
       </div>
 
       {/* Image Lightbox Modal */}
@@ -296,8 +366,8 @@ export default function ManageStrayReports() {
           onChange={handleFilter}
         />
         <select name="status" value={filters.status} onChange={handleFilter}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
+          <option value="">All statuses in tab</option>
+          {statusDropdownOptions.map((s) => <option key={s}>{s}</option>)}
         </select>
         <button onClick={() => loadReports()}>Apply</button>
         <button className="secondary" onClick={resetFilters}>Reset</button>
@@ -305,25 +375,28 @@ export default function ManageStrayReports() {
 
       {listError && <p className="error">{listError}</p>}
 
-      <div className="table-wrap">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Photo</th>
-              <th>Reported By</th>
-              <th>Location</th>
-              <th>Date Seen</th>
-              <th>Looks Owned</th>
-              <th>Status</th>
-              <th>Remarks</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {reports.length === 0 ? (
-              <tr><td colSpan="8" className="muted">No reports found</td></tr>
-            ) : (
-              reports.map((r) => (
+      {visibleReports.length === 0 ? (
+        <EmptyState
+          title={emptyTitle}
+          subtitle={emptySubtitle}
+        />
+      ) : (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Photo</th>
+                <th>Reported By</th>
+                <th>Location</th>
+                <th>Date Seen</th>
+                <th>Looks Owned</th>
+                <th>Status</th>
+                <th>Remarks</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visibleReports.map((r) => (
                 <tr key={r.id}>
                   <td>
                     {r.photo ? (
@@ -359,11 +432,11 @@ export default function ManageStrayReports() {
                     <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

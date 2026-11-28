@@ -6,9 +6,13 @@ import LocationPicker, { splitLocation, joinLocation } from '../components/Locat
 const OWNED_LABEL = { yes: 'Yes', no: 'No', not_sure: 'Not sure' };
 const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
 
+const ACTIVE_STATUSES = ['Reported', 'Under Review', 'Possible Owner'];
+const COMPLETED_STATUSES = ['Rescued', 'In Shelter', 'Rejected'];
+
 export default function MyReports() {
   const { confirm, notify } = useDialog();
   const [reports, setReports] = useState([]);
+  const [tab, setTab] = useState('active');
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({ location: '', date_seen: '', looks_owned: 'not_sure', description: '' });
   const [photo, setPhoto] = useState(null);
@@ -79,6 +83,22 @@ export default function MyReports() {
     }
   };
 
+  const activeCount = reports.filter((r) => ACTIVE_STATUSES.includes(r.status)).length;
+  const completedCount = reports.filter((r) => COMPLETED_STATUSES.includes(r.status)).length;
+
+  const filteredReports = reports.filter((r) => {
+    if (tab === 'active') return ACTIVE_STATUSES.includes(r.status);
+    if (tab === 'completed') return COMPLETED_STATUSES.includes(r.status);
+    return true;
+  });
+
+  const emptyMessage =
+    tab === 'active'
+      ? 'You have no active stray reports right now.'
+      : tab === 'completed'
+        ? 'No rescued or completed reports in your history yet.'
+        : 'You have not reported any strays yet.';
+
   return (
     <div>
       <div className="page-header">
@@ -86,6 +106,31 @@ export default function MyReports() {
           <span className="dash-eyebrow">Member Activity</span>
           <h2>My Reports</h2>
         </div>
+      </div>
+
+      {/* Active vs. History Filter Tabs (reuses existing .tabs & .tab styles in index.css) */}
+      <div className="tabs">
+        <button
+          type="button"
+          className={`tab ${tab === 'active' ? 'active' : ''}`}
+          onClick={() => setTab('active')}
+        >
+          Active ({activeCount})
+        </button>
+        <button
+          type="button"
+          className={`tab ${tab === 'completed' ? 'active' : ''}`}
+          onClick={() => setTab('completed')}
+        >
+          History ({completedCount})
+        </button>
+        <button
+          type="button"
+          className={`tab ${tab === 'all' ? 'active' : ''}`}
+          onClick={() => setTab('all')}
+        >
+          All ({reports.length})
+        </button>
       </div>
 
       {editing && (
@@ -151,10 +196,10 @@ export default function MyReports() {
             </tr>
           </thead>
           <tbody>
-            {reports.length === 0 ? (
-              <tr><td colSpan="7" className="muted">You have not reported any strays yet</td></tr>
+            {filteredReports.length === 0 ? (
+              <tr><td colSpan="7" className="muted">{emptyMessage}</td></tr>
             ) : (
-              reports.map((r) => (
+              filteredReports.map((r) => (
                 <tr key={r.id}>
                   <td>{r.photo ? <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" /> : '-'}</td>
                   <td>{splitLocation(r.location).address || '-'}</td>
@@ -168,8 +213,14 @@ export default function MyReports() {
                         <button className="btn small" onClick={() => openEdit(r)}>Edit</button>{' '}
                         <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
                       </>
+                    ) : ACTIVE_STATUSES.includes(r.status) ? (
+                      <span className="muted" title="Shelter staff are currently reviewing this report">
+                        In Progress
+                      </span>
                     ) : (
-                      <span className="muted">Locked</span>
+                      <span className="muted" title="This report has been finalized">
+                        Closed
+                      </span>
                     )}
                   </td>
                 </tr>
