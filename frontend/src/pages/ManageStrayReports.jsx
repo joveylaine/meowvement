@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api, { UPLOADS_URL } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import { splitLocation } from '../components/LocationPicker';
@@ -7,6 +8,19 @@ import EmptyState from '../components/EmptyState';
 const STATUSES = ['Reported', 'Under Review', 'Possible Owner', 'Rescued', 'In Shelter', 'Rejected'];
 const ACTIVE_STATUSES = ['Reported', 'Under Review', 'Possible Owner'];
 const COMPLETED_STATUSES = ['Rescued', 'In Shelter', 'Rejected'];
+const PROMOTABLE_STATUSES = ['Rescued', 'In Shelter'];
+
+const COLORS = [
+  'Black', 'White', 'Gray', 'Orange', 'Cream', 'Brown', 'Calico',
+  'Tortoiseshell', 'Tabby', 'Black and White', 'Gray and White', 'Orange and White', 'Other',
+];
+
+const AGE_GROUPS = [
+  'Kitten (0–6 months)',
+  'Young (7 months–2 years)',
+  'Adult (3–7 years)',
+  'Senior (8+ years)',
+];
 
 const OWNED_LABEL = { yes: 'Yes', no: 'No', not_sure: 'Not sure' };
 const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
@@ -50,15 +64,39 @@ function getMapsUrl(location) {
 
 export default function ManageStrayReports() {
   const { confirm, notify } = useDialog();
+  const navigate = useNavigate();
   const searchInputRef = useRef(null);
+
   const [reports, setReports] = useState([]);
+  const [breeds, setBreeds] = useState([]);
   const [tab, setTab] = useState('active');
   const [filters, setFilters] = useState({ search: '', status: '' });
+
+  // Review modal state
   const [reviewing, setReviewing] = useState(null);
   const [reviewForm, setReviewForm] = useState({ status: 'Under Review', remarks: '' });
   const [previewReport, setPreviewReport] = useState(null);
   const [error, setError] = useState('');
   const [listError, setListError] = useState('');
+
+  // Promote-to-Shelter-Cats modal state
+  const [promoting, setPromoting] = useState(null);
+  const [promotedIds, setPromotedIds] = useState({});
+  const [promoteForm, setPromoteForm] = useState({
+    name: '',
+    breed_id: '',
+    gender: 'Unknown',
+    age: 'Adult (3–7 years)',
+    color: '',
+    status: 'In Shelter',
+    vaccinated: false,
+    neutered: false,
+    description: '',
+  });
+  const [promotePhoto, setPromotePhoto] = useState(null);
+  const [promotePreview, setPromotePreview] = useState('');
+  const [promoteError, setPromoteError] = useState('');
+  const [promoteSaving, setPromoteSaving] = useState(false);
 
   const loadReports = async () => {
     try {
@@ -72,18 +110,20 @@ export default function ManageStrayReports() {
 
   useEffect(() => {
     loadReports();
+    api.get('/breeds').then((res) => setBreeds(res.data)).catch(() => {});
   }, []);
 
   useEffect(() => {
     const handleKey = (e) => {
       if (e.key === 'Escape') {
         if (previewReport) setPreviewReport(null);
+        else if (promoting) setPromoting(null);
         else if (reviewing) setReviewing(null);
       }
     };
-    if (previewReport || reviewing) window.addEventListener('keydown', handleKey);
+    if (previewReport || reviewing || promoting) window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [previewReport, reviewing]);
+  }, [previewReport, reviewing, promoting]);
 
   const handleTabChange = (nextTab) => {
     setTab(nextTab);
@@ -123,6 +163,68 @@ export default function ManageStrayReports() {
       loadReports();
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong');
+    }
+  };
+
+  const openPromote = (r) => {
+    const cleanAddr = splitLocation(r.location).address;
+    const matchedColor = COLORS.find((c) =>
+      (r.description || '').toLowerCase().includes(c.toLowerCase())
+    ) || '';
+
+    setReviewing(null);
+    setPromoting(r);
+    setPromoteError('');
+    setPromotePhoto(null);
+    setPromotePreview(r.photo ? UPLOADS_URL + r.photo : '');
+    setPromoteForm({
+      name: '',
+      breed_id: breeds[0]?.id || '',
+      gender: 'Unknown',
+      age: 'Adult (3–7 years)',
+      color: matchedColor,
+      status: 'In Shelter',
+      vaccinated: false,
+      neutered: false,
+      description: `Rescued from ${cleanAddr}.${r.description ? ` ${r.description}` : ''}`,
+    });
+  };
+
+  const handlePromotePhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPromotePhoto(file);
+    setPromotePreview(URL.createObjectURL(file));
+  };
+
+  const submitPromote = async (e) => {
+    e.preventDefault();
+    setPromoteError('');
+    if (!promoteForm.name.trim()) {
+      setPromoteError('Please give this rescued cat a shelter name.');
+      return;
+    }
+
+    try {
+      setPromoteSaving(true);
+      const fd = new FormData();
+      Object.entries(promoteForm).forEach(([k, v]) => {
+        fd.append(k, typeof v === 'boolean' ? (v ? '1' : '0') : v);
+      });
+      if (promotePhoto) {
+        fd.append('photo', promotePhoto);
+      } else if (promoting.photo) {
+        fd.append('existing_photo', promoting.photo);
+      }
+
+      await api.post('/cats', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setPromotedIds((prev) => ({ ...prev, [promoting.id]: true }));
+      notify(`${promoteForm.name} added to Shelter Cats (${promoteForm.status})!`);
+      setPromoting(null);
+    } catch (err) {
+      setPromoteError(err.response?.data?.message || 'Could not add cat to shelter catalog');
+    } finally {
+      setPromoteSaving(false);
     }
   };
 
@@ -287,7 +389,7 @@ export default function ManageStrayReports() {
         </div>
       )}
 
-      {/* Clean Review Modal */}
+      {/* Review Decision Modal */}
       {reviewing && (
         <div
           className="modal-backdrop"
@@ -330,6 +432,7 @@ export default function ManageStrayReports() {
                   Open in Google Maps ↗
                 </a>
                 <p className="muted" style={{ margin: '6px 0 0' }}>
+                  <strong>Owner Clue:</strong> {OWNED_LABEL[reviewing.looks_owned]} &bull;{' '}
                   <strong>Notes:</strong> {reviewing.description || 'No description provided'}
                 </p>
               </div>
@@ -348,6 +451,12 @@ export default function ManageStrayReports() {
                 {STATUSES.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
+
+            {reviewForm.status === 'Possible Owner' && (
+              <p className="muted" style={{ margin: 0, background: '#F5DDFF', color: '#5A1B75', padding: '8px 12px', borderRadius: 8 }}>
+                Owner hold active: This cat will stay hidden from Browse Cats while checking for its owner.
+              </p>
+            )}
 
             {presets.length > 0 && (
               <div className="preset-box">
@@ -382,11 +491,182 @@ export default function ManageStrayReports() {
             </div>
 
             <div className="review-modal-actions">
+              {PROMOTABLE_STATUSES.includes(reviewForm.status) && (
+                <button
+                  type="button"
+                  className="btn secondary"
+                  style={{ marginRight: 'auto' }}
+                  onClick={() => openPromote(reviewing)}
+                >
+                  + Promote to Shelter Cats
+                </button>
+              )}
               <button type="button" className="btn secondary" onClick={() => setReviewing(null)}>
                 Cancel
               </button>
               <button type="submit" className="btn">
                 Save Decision
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Promote Rescued Stray to Shelter Cats Modal */}
+      {promoting && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setPromoting(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Promote rescued cat to shelter catalog"
+        >
+          <form className="review-modal cat-modal" onSubmit={submitPromote} onClick={(e) => e.stopPropagation()}>
+            <div className="lightbox-head">
+              <div>
+                <span className="dash-eyebrow" style={{ marginBottom: 2 }}>
+                  From Report #{promoting.id}
+                </span>
+                <h3 style={{ margin: 0, fontSize: 19 }}>Promote to Shelter Cats</h3>
+              </div>
+              <button
+                type="button"
+                className="lightbox-close"
+                onClick={() => setPromoting(null)}
+                aria-label="Close promote modal"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="cat-upload-row">
+              {promotePreview ? (
+                <img src={promotePreview} alt="Cat preview" className="cat-upload-preview" />
+              ) : (
+                <div className="cat-upload-placeholder">No photo</div>
+              )}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={{ fontSize: 13, fontWeight: 700 }}>
+                  {promotePhoto ? 'Using new shelter photo' : 'Pre-filled from stray report photo'}
+                </span>
+                <label className="btn small secondary file-pick-btn">
+                  Replace with Shelter Portrait
+                  <input type="file" accept="image/*" hidden onChange={handlePromotePhoto} />
+                </label>
+              </div>
+            </div>
+
+            {promoteError && <p className="error">{promoteError}</p>}
+
+            <div className="cat-modal-grid">
+              <div className="review-field-group">
+                <label className="review-label">Shelter Name *</label>
+                <input
+                  className="review-input"
+                  placeholder="e.g., Mochi, Tala, Ginger..."
+                  value={promoteForm.name}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="review-field-group">
+                <label className="review-label">Initial Shelter Status</label>
+                <select
+                  className="review-select"
+                  value={promoteForm.status}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, status: e.target.value })}
+                >
+                  <option value="In Shelter">In Shelter (Hidden until ready)</option>
+                  <option value="Available">Available (Live on Browse Cats)</option>
+                </select>
+              </div>
+
+              <div className="review-field-group">
+                <label className="review-label">Breed</label>
+                <select
+                  className="review-select"
+                  value={promoteForm.breed_id}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, breed_id: e.target.value })}
+                >
+                  <option value="">Domestic / Mixed</option>
+                  {breeds.map((b) => (
+                    <option key={b.id} value={b.id}>{b.breed_name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="review-field-group">
+                <label className="review-label">Gender</label>
+                <select
+                  className="review-select"
+                  value={promoteForm.gender}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, gender: e.target.value })}
+                >
+                  <option>Male</option>
+                  <option>Female</option>
+                  <option>Unknown</option>
+                </select>
+              </div>
+
+              <div className="review-field-group">
+                <label className="review-label">Age Stage</label>
+                <select
+                  className="review-select"
+                  value={promoteForm.age}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, age: e.target.value })}
+                >
+                  {AGE_GROUPS.map((a) => <option key={a}>{a}</option>)}
+                </select>
+              </div>
+
+              <div className="review-field-group">
+                <label className="review-label">Coat Color</label>
+                <select
+                  className="review-select"
+                  value={promoteForm.color}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, color: e.target.value })}
+                >
+                  <option value="">Select coat color</option>
+                  {COLORS.map((c) => <option key={c}>{c}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="toggle-pill-row">
+              <label className={`toggle-pill ${promoteForm.vaccinated ? 'checked' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={promoteForm.vaccinated}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, vaccinated: e.target.checked })}
+                />
+                <span>{promoteForm.vaccinated ? '✓ Vaccinated' : 'Vaccinated'}</span>
+              </label>
+              <label className={`toggle-pill ${promoteForm.neutered ? 'checked' : ''}`}>
+                <input
+                  type="checkbox"
+                  checked={promoteForm.neutered}
+                  onChange={(e) => setPromoteForm({ ...promoteForm, neutered: e.target.checked })}
+                />
+                <span>{promoteForm.neutered ? '✓ Spayed / Neutered' : 'Spayed / Neutered'}</span>
+              </label>
+            </div>
+
+            <div className="review-field-group">
+              <label className="review-label">Personality &amp; Rescue Story</label>
+              <textarea
+                className="review-textarea"
+                value={promoteForm.description}
+                onChange={(e) => setPromoteForm({ ...promoteForm, description: e.target.value })}
+              />
+            </div>
+
+            <div className="review-modal-actions">
+              <button type="button" className="btn secondary" onClick={() => setPromoting(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn" disabled={promoteSaving}>
+                {promoteSaving ? 'Adding...' : 'Add to Shelter Cats'}
               </button>
             </div>
           </form>
@@ -521,6 +801,25 @@ export default function ManageStrayReports() {
                   <td>{r.remarks || '-'}</td>
                   <td>
                     <button className="btn small" onClick={() => openReview(r)}>Review</button>{' '}
+                    {PROMOTABLE_STATUSES.includes(r.status) && (
+                      promotedIds[r.id] ? (
+                        <button
+                          type="button"
+                          className="btn small secondary"
+                          onClick={() => navigate('/admin/cats')}
+                        >
+                          ✓ In Shelter Cats
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn small secondary"
+                          onClick={() => openPromote(r)}
+                        >
+                          + Promote
+                        </button>
+                      )
+                    )}{' '}
                     <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
                   </td>
                 </tr>

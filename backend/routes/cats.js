@@ -130,7 +130,20 @@ router.post('/', verifyToken, requireAdmin, handleUpload, async (req, res) => {
     return res.status(400).json({ message: problem });
   }
 
-  if (!req.file) {
+  let photoFilename = req.file ? req.file.filename : null;
+
+  // Support promoting an existing stray report photo safely (copied so report deletion won't break cat photo)
+  if (!photoFilename && b.existing_photo) {
+    const safeName = path.basename(b.existing_photo);
+    const srcPath = path.join(uploadDir, safeName);
+    if (fs.existsSync(srcPath)) {
+      const copiedName = `${Date.now()}-${safeName}`;
+      fs.copyFileSync(srcPath, path.join(uploadDir, copiedName));
+      photoFilename = copiedName;
+    }
+  }
+
+  if (!photoFilename) {
     return res.status(400).json({ message: 'A photo is required' });
   }
 
@@ -140,7 +153,7 @@ router.post('/', verifyToken, requireAdmin, handleUpload, async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         b.name.trim(), b.breed_id || null, b.gender, b.age || null, b.color || null,
-        b.description || null, req.file ? req.file.filename : null,
+        b.description || null, photoFilename,
         b.vaccinated === '1' ? 1 : 0, b.neutered === '1' ? 1 : 0, b.status,
       ]
     );
@@ -148,7 +161,7 @@ router.post('/', verifyToken, requireAdmin, handleUpload, async (req, res) => {
     res.status(201).json({ message: 'Cat added', id: result.insertId });
   } catch (err) {
     console.error(err);
-    removePhoto(req.file?.filename);
+    removePhoto(photoFilename);
     res.status(500).json({ message: 'Server error' });
   }
 });
