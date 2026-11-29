@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import api, { UPLOADS_URL } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import { splitLocation } from '../components/LocationPicker';
@@ -50,6 +50,7 @@ function getMapsUrl(location) {
 
 export default function ManageStrayReports() {
   const { confirm, notify } = useDialog();
+  const searchInputRef = useRef(null);
   const [reports, setReports] = useState([]);
   const [tab, setTab] = useState('active');
   const [filters, setFilters] = useState({ search: '', status: '' });
@@ -59,10 +60,10 @@ export default function ManageStrayReports() {
   const [error, setError] = useState('');
   const [listError, setListError] = useState('');
 
-  const loadReports = async (f = filters) => {
+  const loadReports = async () => {
     try {
       setListError('');
-      const res = await api.get('/stray-reports', { params: f });
+      const res = await api.get('/stray-reports');
       setReports(res.data);
     } catch (err) {
       setListError(err.response?.data?.message || err.message);
@@ -77,7 +78,7 @@ export default function ManageStrayReports() {
     const handleKey = (e) => {
       if (e.key === 'Escape') {
         if (previewReport) setPreviewReport(null);
-        else setReviewing(null);
+        else if (reviewing) setReviewing(null);
       }
     };
     if (previewReport || reviewing) window.addEventListener('keydown', handleKey);
@@ -87,17 +88,23 @@ export default function ManageStrayReports() {
   const handleTabChange = (nextTab) => {
     setTab(nextTab);
     if (filters.status) {
-      const updated = { ...filters, status: '' };
-      setFilters(updated);
-      loadReports(updated);
+      setFilters((prev) => ({ ...prev, status: '' }));
     }
   };
 
-  const handleFilter = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
+  const handleFilter = (e) => {
+    const { name, value } = e.target;
+    setFilters((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const clearSearch = () => {
+    setFilters((prev) => ({ ...prev, search: '' }));
+    searchInputRef.current?.focus();
+  };
+
   const resetFilters = () => {
-    const empty = { search: '', status: '' };
-    setFilters(empty);
-    loadReports(empty);
+    setFilters({ search: '', status: '' });
+    searchInputRef.current?.focus();
   };
 
   const openReview = (r) => {
@@ -140,11 +147,33 @@ export default function ManageStrayReports() {
   const activeCount = reports.filter((r) => ACTIVE_STATUSES.includes(r.status)).length;
   const completedCount = reports.filter((r) => COMPLETED_STATUSES.includes(r.status)).length;
 
-  const visibleReports = reports.filter((r) => {
-    if (tab === 'active') return ACTIVE_STATUSES.includes(r.status);
-    if (tab === 'completed') return COMPLETED_STATUSES.includes(r.status);
-    return true;
-  });
+  const visibleReports = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+
+    return reports.filter((r) => {
+      if (tab === 'active' && !ACTIVE_STATUSES.includes(r.status)) return false;
+      if (tab === 'completed' && !COMPLETED_STATUSES.includes(r.status)) return false;
+      if (filters.status && r.status !== filters.status) return false;
+
+      if (!q) return true;
+
+      const address = splitLocation(r.location).address.toLowerCase();
+      const desc = (r.description || '').toLowerCase();
+      const reporter = (r.reported_by || '').toLowerCase();
+      const contact = (r.contact || '').toLowerCase();
+      const remarks = (r.remarks || '').toLowerCase();
+      const idStr = `#${r.id}`;
+
+      return (
+        address.includes(q) ||
+        desc.includes(q) ||
+        reporter.includes(q) ||
+        contact.includes(q) ||
+        remarks.includes(q) ||
+        idStr.includes(q)
+      );
+    });
+  }, [reports, tab, filters]);
 
   const statusDropdownOptions =
     tab === 'active'
@@ -180,9 +209,11 @@ export default function ManageStrayReports() {
       </div>
 
       {/* Active Queue vs. Rescued/Closed History Tabs */}
-      <div className="tabs">
+      <div className="tabs" role="tablist" aria-label="Stray report queues">
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'active'}
           className={`tab ${tab === 'active' ? 'active' : ''}`}
           onClick={() => handleTabChange('active')}
         >
@@ -190,6 +221,8 @@ export default function ManageStrayReports() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'completed'}
           className={`tab ${tab === 'completed' ? 'active' : ''}`}
           onClick={() => handleTabChange('completed')}
         >
@@ -197,6 +230,8 @@ export default function ManageStrayReports() {
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={tab === 'all'}
           className={`tab ${tab === 'all' ? 'active' : ''}`}
           onClick={() => handleTabChange('all')}
         >
@@ -358,19 +393,76 @@ export default function ManageStrayReports() {
         </div>
       )}
 
-      <div className="filter-bar">
-        <input
-          name="search"
-          placeholder="Search location, description, or reporter"
-          value={filters.search}
+      {/* Accessible Live Search & Status Filter Bar */}
+      <div className="mv-search-bar" role="search" aria-label="Filter stray reports">
+        <div className="mv-search-input-wrap">
+          <svg
+            className="mv-search-icon"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <label htmlFor="stray-search-input" className="mv-sr-only">
+            Search stray reports by street, condition, or reporter
+          </label>
+          <input
+            ref={searchInputRef}
+            id="stray-search-input"
+            type="search"
+            name="search"
+            placeholder="Search street, cat condition, or reporter..."
+            value={filters.search}
+            onChange={handleFilter}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && filters.search) {
+                e.stopPropagation();
+                clearSearch();
+              }
+            }}
+          />
+          {filters.search && (
+            <button
+              type="button"
+              className="mv-search-clear"
+              onClick={clearSearch}
+              aria-label="Clear search text"
+              title="Clear search"
+            >
+              &times;
+            </button>
+          )}
+        </div>
+
+        <label htmlFor="stray-status-filter" className="mv-sr-only">
+          Filter by report status
+        </label>
+        <select
+          id="stray-status-filter"
+          name="status"
+          className="mv-status-select"
+          value={filters.status}
           onChange={handleFilter}
-        />
-        <select name="status" value={filters.status} onChange={handleFilter}>
+        >
           <option value="">All statuses in tab</option>
-          {statusDropdownOptions.map((s) => <option key={s}>{s}</option>)}
+          {statusDropdownOptions.map((s) => (
+            <option key={s} value={s}>{s}</option>
+          ))}
         </select>
-        <button onClick={() => loadReports()}>Apply</button>
-        <button className="secondary" onClick={resetFilters}>Reset</button>
+
+        {hasActiveFilter && (
+          <button type="button" className="btn small secondary" onClick={resetFilters}>
+            Reset
+          </button>
+        )}
       </div>
 
       {listError && <p className="error">{listError}</p>}

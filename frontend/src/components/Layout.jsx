@@ -65,7 +65,7 @@ export default function Layout() {
     .toUpperCase();
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${isAdmin ? 'admin-theme' : ''}`}>
       {sidebarOpen && (
         <div
           className="sidebar-backdrop"

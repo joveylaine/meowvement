@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import api, { UPLOADS_URL } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import EmptyState from '../components/EmptyState';
 
 const STATUSES = ['Rescued', 'In Shelter', 'Available', 'Pending', 'Adopted', 'Returned', 'Claimed'];
+const QUICK_TABS = ['All', 'Available', 'In Shelter', 'Rescued', 'Pending', 'Adopted'];
+
 const emptyForm = {
   name: '', breed_id: '', gender: 'Unknown', age: '', color: '',
   description: '', vaccinated: '0', neutered: '0', status: 'Rescued',
@@ -23,10 +25,13 @@ const DESC_PRESETS = [
   { label: 'Litter-trained & healthy', text: 'Litter-trained, healthy appetite, and ready for a loving indoor home.' },
 ];
 
+const statusBadgeClass = (s) => `badge status-${(s || '').replace(/\s+/g, '-').toLowerCase()}`;
+
 export default function ManageCats() {
   const { confirm, notify } = useDialog();
   const [cats, setCats] = useState([]);
   const [breeds, setBreeds] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({ search: '', breed: '', gender: '', status: '' });
   const [form, setForm] = useState(emptyForm);
   const [photo, setPhoto] = useState(null);
@@ -38,13 +43,16 @@ export default function ManageCats() {
   const [listError, setListError] = useState('');
   const [existingPhoto, setExistingPhoto] = useState('');
 
-  const loadCats = async (f = filters) => {
+  const loadCats = async () => {
     try {
+      setLoading(true);
       setListError('');
-      const res = await api.get('/cats', { params: f });
+      const res = await api.get('/cats');
       setCats(res.data);
     } catch (err) {
       setListError(err.response?.data?.message || err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -74,13 +82,32 @@ export default function ManageCats() {
     return () => URL.revokeObjectURL(url);
   }, [photo]);
 
-  const handleFilter = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
-  const resetFilters = () => {
-    const empty = { search: '', breed: '', gender: '', status: '' };
-    setFilters(empty);
-    loadCats(empty);
-  };
+  const statusCounts = useMemo(() => {
+    const counts = { All: cats.length };
+    STATUSES.forEach((s) => {
+      counts[s] = cats.filter((c) => c.status === s).length;
+    });
+    return counts;
+  }, [cats]);
 
+  const filteredCats = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return cats.filter((c) => {
+      if (filters.status && c.status !== filters.status) return false;
+      if (filters.breed && String(c.breed_id) !== String(filters.breed)) return false;
+      if (filters.gender && c.gender !== filters.gender) return false;
+      if (q) {
+        const haystack = `${c.name} ${c.color || ''} ${c.breed || ''}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [cats, filters]);
+
+  const hasActiveFilters = Boolean(filters.search || filters.breed || filters.gender || filters.status);
+
+  const handleFilter = (e) => setFilters({ ...filters, [e.target.name]: e.target.value });
+  const resetFilters = () => setFilters({ search: '', breed: '', gender: '', status: '' });
   const handleForm = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const openAdd = () => {
@@ -93,12 +120,18 @@ export default function ManageCats() {
   };
 
   const openEdit = (cat) => {
-    const matchedColor = COLORS.find((c) => c.toLowerCase() === (cat.color || '').toLowerCase()) || '';
-    const matchedAge = AGES.includes(cat.age) ? cat.age : '';
+    const matchedColor = COLORS.find((c) => c.toLowerCase() === (cat.color || '').toLowerCase()) || cat.color || '';
+    const matchedAge = AGES.includes(cat.age) ? cat.age : (cat.age || '');
     setForm({
-      name: cat.name, breed_id: cat.breed_id || '', gender: cat.gender,
-      age: matchedAge, color: matchedColor, description: cat.description || '',
-      vaccinated: String(cat.vaccinated), neutered: String(cat.neutered), status: cat.status,
+      name: cat.name,
+      breed_id: cat.breed_id || '',
+      gender: cat.gender,
+      age: matchedAge,
+      color: matchedColor,
+      description: cat.description || '',
+      vaccinated: String(cat.vaccinated),
+      neutered: String(cat.neutered),
+      status: cat.status,
     });
     setPhoto(null);
     setExistingPhoto(cat.photo || '');
@@ -158,6 +191,55 @@ export default function ManageCats() {
         <button className="btn" onClick={openAdd}>+ Add Cat</button>
       </div>
 
+      {/* Quick Status Tabs */}
+      <div className="status-tab-row" role="tablist" aria-label="Filter cats by status">
+        {QUICK_TABS.map((tab) => {
+          const isActive = (tab === 'All' && !filters.status) || filters.status === tab;
+          return (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`status-tab-pill ${isActive ? 'active' : ''}`}
+              onClick={() => setFilters({ ...filters, status: tab === 'All' ? '' : tab })}
+            >
+              <span>{tab}</span>
+              <span className="status-tab-count">{statusCounts[tab] ?? 0}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Live Search & Attribute Filters */}
+      <div className="filter-bar">
+        <input
+          name="search"
+          placeholder="Search cat name, color, or breed..."
+          value={filters.search}
+          onChange={handleFilter}
+        />
+        <select name="breed" value={filters.breed} onChange={handleFilter}>
+          <option value="">All breeds</option>
+          {breeds.map((b) => <option key={b.id} value={b.id}>{b.breed_name}</option>)}
+        </select>
+        <select name="gender" value={filters.gender} onChange={handleFilter}>
+          <option value="">All genders</option>
+          <option>Male</option>
+          <option>Female</option>
+          <option>Unknown</option>
+        </select>
+        <select name="status" value={filters.status} onChange={handleFilter}>
+          <option value="">All statuses</option>
+          {STATUSES.map((s) => <option key={s}>{s}</option>)}
+        </select>
+        {hasActiveFilters && (
+          <button type="button" className="secondary" onClick={resetFilters}>
+            Clear Filters
+          </button>
+        )}
+      </div>
+
       {/* Enlarged Photo Lightbox */}
       {previewCat && previewCat.photo && (
         <div
@@ -193,7 +275,7 @@ export default function ManageCats() {
         </div>
       )}
 
-      {/* User-Friendly Add / Edit Cat Modal */}
+      {/* Add / Edit Cat Modal */}
       {showForm && (
         <div
           className="modal-backdrop"
@@ -224,7 +306,6 @@ export default function ManageCats() {
 
             {error && <p className="error">{error}</p>}
 
-            {/* Photo Upload + Live Preview Row */}
             <div className="cat-upload-row">
               {activePhotoSrc ? (
                 <img src={activePhotoSrc} alt="Cat preview" className="cat-upload-preview" />
@@ -251,7 +332,6 @@ export default function ManageCats() {
               </div>
             </div>
 
-            {/* Labeled 2-Column Field Grid */}
             <div className="cat-modal-grid">
               <div className="review-field-group">
                 <label className="review-label" htmlFor="cat-name">Cat Name</label>
@@ -286,6 +366,7 @@ export default function ManageCats() {
                 <label className="review-label" htmlFor="cat-age">Age Group</label>
                 <select id="cat-age" className="review-select" name="age" value={form.age} onChange={handleForm} required>
                   <option value="" disabled>Select age group</option>
+                  {form.age && !AGES.includes(form.age) && <option value={form.age}>{form.age}</option>}
                   {AGES.map((a) => <option key={a}>{a}</option>)}
                 </select>
               </div>
@@ -294,6 +375,7 @@ export default function ManageCats() {
                 <label className="review-label" htmlFor="cat-color">Coat Color</label>
                 <select id="cat-color" className="review-select" name="color" value={form.color} onChange={handleForm} required>
                   <option value="" disabled>Select color</option>
+                  {form.color && !COLORS.includes(form.color) && <option value={form.color}>{form.color}</option>}
                   {COLORS.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </div>
@@ -307,7 +389,6 @@ export default function ManageCats() {
               </div>
             </div>
 
-            {/* Medical Pill Toggles */}
             <div className="review-field-group">
               <span className="review-label">Medical Readiness</span>
               <div className="toggle-pill-row">
@@ -331,7 +412,6 @@ export default function ManageCats() {
               </div>
             </div>
 
-            {/* Quick Personality Chips + Locked Description */}
             <div className="preset-box">
               <span className="preset-label">Quick Personality Notes (tap to fill)</span>
               <div className="preset-chips">
@@ -373,44 +453,36 @@ export default function ManageCats() {
         </div>
       )}
 
-      <div className="filter-bar">
-        <input name="search" placeholder="Search name or color" value={filters.search} onChange={handleFilter} />
-        <select name="breed" value={filters.breed} onChange={handleFilter}>
-          <option value="">All breeds</option>
-          {breeds.map((b) => <option key={b.id} value={b.id}>{b.breed_name}</option>)}
-        </select>
-        <select name="gender" value={filters.gender} onChange={handleFilter}>
-          <option value="">All genders</option>
-          <option>Male</option>
-          <option>Female</option>
-          <option>Unknown</option>
-        </select>
-        <select name="status" value={filters.status} onChange={handleFilter}>
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => <option key={s}>{s}</option>)}
-        </select>
-        <button onClick={() => loadCats()}>Apply</button>
-        <button className="secondary" onClick={resetFilters}>Reset</button>
-      </div>
-
       {listError && <p className="error">{listError}</p>}
 
-      {cats.length === 0 ? (
+      {loading ? (
+        <p className="muted">Loading shelter cats...</p>
+      ) : filteredCats.length === 0 ? (
         <EmptyState
-          title="No cats found"
-          subtitle="Try adjusting your search filters or add a new cat to the shelter."
+          title={hasActiveFilters ? 'No matching cats' : 'No cats in shelter yet'}
+          subtitle={
+            hasActiveFilters
+              ? 'Try clearing or adjusting your active search and filters.'
+              : 'Click "+ Add Cat" above to register your first rescued feline.'
+          }
         />
       ) : (
         <div className="table-wrap">
           <table className="data-table">
             <thead>
               <tr>
-                <th>Photo</th><th>Name</th><th>Breed</th><th>Gender</th><th>Age</th>
-                <th>Vaccinated</th><th>Neutered</th><th>Status</th><th>Actions</th>
+                <th>Photo</th>
+                <th>Name &amp; Coat</th>
+                <th>Breed</th>
+                <th>Gender</th>
+                <th>Age</th>
+                <th>Medical</th>
+                <th>Status</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {cats.map((c) => (
+              {filteredCats.map((c) => (
                 <tr key={c.id}>
                   <td>
                     {c.photo ? (
@@ -426,14 +498,25 @@ export default function ManageCats() {
                       '-'
                     )}
                   </td>
-                  <td><strong>{c.name}</strong></td>
+                  <td>
+                    <strong style={{ display: 'block', textTransform: 'capitalize' }}>{c.name}</strong>
+                    <span className="muted" style={{ fontSize: 12 }}>{c.color || 'Unknown coat'}</span>
+                  </td>
                   <td>{c.breed || '-'}</td>
                   <td>{c.gender}</td>
                   <td className="nowrap">{c.age ? c.age.split(' (')[0] : '-'}</td>
-                  <td>{c.vaccinated ? 'Yes' : 'No'}</td>
-                  <td>{c.neutered ? 'Yes' : 'No'}</td>
-                  <td><span className="badge">{c.status}</span></td>
                   <td>
+                    <div className="med-tag-row">
+                      <span className={`med-tag ${c.vaccinated ? 'yes' : 'no'}`}>
+                        {c.vaccinated ? '✓ Vax' : 'No Vax'}
+                      </span>
+                      <span className={`med-tag ${c.neutered ? 'yes' : 'no'}`}>
+                        {c.neutered ? '✓ Fixed' : 'Unfixed'}
+                      </span>
+                    </div>
+                  </td>
+                  <td><span className={statusBadgeClass(c.status)}>{c.status}</span></td>
+                  <td className="nowrap">
                     <button className="btn small" onClick={() => openEdit(c)}>Edit</button>{' '}
                     <button className="btn small danger" onClick={() => handleDelete(c)}>Delete</button>
                   </td>
