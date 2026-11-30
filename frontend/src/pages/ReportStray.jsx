@@ -33,6 +33,8 @@ const BEHAVIOR_TAGS = [
 export default function ReportStray() {
   const navigate = useNavigate();
   const notesRef = useRef(null);
+  const fileInputRef = useRef(null);
+
   const [form, setForm] = useState({ location: '', date_seen: '', looks_owned: '' });
   const [selectedTags, setSelectedTags] = useState([]);
   const [extraNotes, setExtraNotes] = useState('');
@@ -45,7 +47,7 @@ export default function ReportStray() {
   useEffect(() => {
     if (!photo) {
       setPhotoPreview('');
-      return;
+      return undefined;
     }
     const url = URL.createObjectURL(photo);
     setPhotoPreview(url);
@@ -85,12 +87,17 @@ export default function ReportStray() {
       return;
     }
 
+    if (!photo) {
+      setError('Please attach a photo of the stray cat so shelter staff can identify it.');
+      return;
+    }
+
     const data = new FormData();
     data.append('location', form.location);
     data.append('date_seen', form.date_seen);
     data.append('looks_owned', form.looks_owned);
     data.append('description', description);
-    if (photo) data.append('photo', photo);
+    data.append('photo', photo);
 
     try {
       setSubmitting(true);
@@ -219,9 +226,21 @@ export default function ReportStray() {
 
         <div className="cat-upload-row">
           {photoPreview ? (
-            <img src={photoPreview} alt="Stray cat preview" className="cat-upload-preview" />
+            <img
+              src={photoPreview}
+              alt="Stray cat preview"
+              className="cat-upload-preview"
+              onClick={() => fileInputRef.current?.click()}
+              style={{ cursor: 'pointer' }}
+            />
           ) : (
-            <div className="cat-upload-placeholder">No Photo</div>
+            <div
+              className="cat-upload-placeholder"
+              onClick={() => fileInputRef.current?.click()}
+              style={{ cursor: 'pointer' }}
+            >
+              No Photo
+            </div>
           )}
           <div className="cat-upload-info">
             <span className="review-label">Photo of the Cat (required)</span>
@@ -231,10 +250,10 @@ export default function ReportStray() {
             <label className="btn small secondary file-pick-btn">
               {photoPreview ? 'Change Photo' : 'Choose Photo'}
               <input
+                ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                required
-                onChange={(e) => setPhoto(e.target.files[0])}
+                onChange={(e) => setPhoto(e.target.files?.[0] || null)}
                 hidden
               />
             </label>

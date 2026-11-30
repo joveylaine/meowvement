@@ -5,7 +5,7 @@ import { useDialog } from '../components/DialogProvider';
 import LocationPicker, { splitLocation, joinLocation } from '../components/LocationPicker';
 
 const OWNED_LABEL = { yes: 'Yes', no: 'No', not_sure: 'Not sure' };
-const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
+const badgeClass = (s) => `badge status-${(s || '').replace(/\s+/g, '-').toLowerCase()}`;
 
 const ACTIVE_STATUSES = ['Reported', 'Under Review', 'Possible Owner'];
 const COMPLETED_STATUSES = ['Rescued', 'In Shelter', 'Rejected'];
@@ -121,23 +121,32 @@ export default function MyReports() {
   const { confirm, notify } = useDialog();
   const location = useLocation();
   const navigate = useNavigate();
+
   const [reports, setReports] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState('active');
   const [editing, setEditing] = useState(null);
+  const [previewReport, setPreviewReport] = useState(null);
+  const [zoom, setZoom] = useState(1);
   const [form, setForm] = useState({ location: '', date_seen: '', looks_owned: 'not_sure', description: '' });
   const [photo, setPhoto] = useState(null);
+  const [editPhotoPreview, setEditPhotoPreview] = useState('');
   const [error, setError] = useState('');
   const [listError, setListError] = useState('');
+  const [saving, setSaving] = useState(false);
   const [submittedInfo, setSubmittedInfo] = useState(location.state?.submittedReport || null);
   const today = new Date().toISOString().split('T')[0];
 
   const loadReports = async () => {
     try {
+      setLoading(true);
       setListError('');
       const res = await api.get('/stray-reports/mine');
       setReports(res.data);
     } catch (err) {
       setListError(err.response?.data?.message || err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -151,6 +160,37 @@ export default function MyReports() {
       navigate(location.pathname, { replace: true, state: null });
     }
   }, [location, navigate]);
+
+  useEffect(() => {
+    if (!photo) {
+      setEditPhotoPreview('');
+      return undefined;
+    }
+    const url = URL.createObjectURL(photo);
+    setEditPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        if (previewReport) setPreviewReport(null);
+        else if (editing) setEditing(null);
+        else if (submittedInfo) setSubmittedInfo(null);
+      } else if (previewReport) {
+        if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(3, +(z + 0.5).toFixed(1)));
+        else if (e.key === '-') setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)));
+        else if (e.key === '0') setZoom(1);
+      }
+    };
+    if (previewReport || editing || submittedInfo) window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [previewReport, editing, submittedInfo]);
+
+  const openLightbox = (r) => {
+    setZoom(1);
+    setPreviewReport(r);
+  };
 
   const closeReceipt = () => {
     setSubmittedInfo(null);
@@ -178,12 +218,15 @@ export default function MyReports() {
     if (photo) data.append('photo', photo);
 
     try {
+      setSaving(true);
       await api.put(`/stray-reports/${editing.id}`, data);
       notify('Report updated.');
       setEditing(null);
       loadReports();
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -220,6 +263,12 @@ export default function MyReports() {
       : tab === 'completed'
         ? 'No rescued or completed reports in your history yet.'
         : 'You have not reported any strays yet.';
+
+  const TABS = [
+    { id: 'active', label: 'Active', count: activeCount },
+    { id: 'completed', label: 'History', count: completedCount },
+    { id: 'all', label: 'All', count: reports.length },
+  ];
 
   return (
     <div>
@@ -284,22 +333,228 @@ export default function MyReports() {
             </div>
 
             <div className="mv-receipt-actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={closeReceipt}
-              >
+              <button type="button" className="btn" onClick={closeReceipt}>
                 Done
               </button>
-              <button
-                type="button"
-                className="btn secondary"
-                onClick={() => navigate('/cats')}
-              >
+              <button type="button" className="btn secondary" onClick={() => navigate('/cats')}>
                 Browse Cats
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Zoomable Stray Photo Lightbox */}
+      {previewReport && previewReport.photo && (
+        <div
+          className="modal-backdrop"
+          style={{ zIndex: 1050 }}
+          onClick={() => setPreviewReport(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Stray Report #${previewReport.id}`}
+        >
+          <div className="lightbox-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="lightbox-head">
+              <div>
+                <strong>Stray Report #{previewReport.id}</strong>
+                <p className="muted" style={{ margin: '2px 0 0', fontSize: 12.5 }}>
+                  {splitLocation(previewReport.location).address} &bull; {previewReport.status}
+                </p>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  className="btn small secondary"
+                  onClick={() => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(1)))}
+                  disabled={zoom <= 1}
+                  aria-label="Zoom out"
+                >
+                  &minus;
+                </button>
+                <button
+                  type="button"
+                  className="btn small secondary"
+                  onClick={() => setZoom(1)}
+                  style={{ minWidth: 54 }}
+                >
+                  {Math.round(zoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  className="btn small secondary"
+                  onClick={() => setZoom((z) => Math.min(3, +(z + 0.5).toFixed(1)))}
+                  disabled={zoom >= 3}
+                  aria-label="Zoom in"
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  className="lightbox-close"
+                  onClick={() => setPreviewReport(null)}
+                  aria-label="Close photo preview"
+                >
+                  &times;
+                </button>
+              </div>
+            </div>
+
+            <div
+              className="lightbox-img-wrap"
+              style={{
+                overflow: zoom > 1 ? 'auto' : 'hidden',
+                cursor: zoom > 1 ? 'zoom-out' : 'zoom-in',
+              }}
+              onClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
+            >
+              <img
+                src={UPLOADS_URL + previewReport.photo}
+                alt="Reported stray"
+                style={{
+                  transform: `scale(${zoom})`,
+                  transformOrigin: 'center center',
+                  transition: 'transform 0.18s ease',
+                }}
+              />
+            </div>
+
+            {previewReport.description && (
+              <p className="lightbox-desc">{previewReport.description}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Edit Report Modal */}
+      {editing && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setEditing(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit Report #${editing.id}`}
+        >
+          <form className="review-modal cat-modal" onSubmit={handleSave} onClick={(e) => e.stopPropagation()}>
+            <div className="lightbox-head">
+              <div>
+                <span className="dash-eyebrow" style={{ marginBottom: 2 }}>Update Submission</span>
+                <h3 style={{ margin: 0, fontSize: 19 }}>Edit Report #{editing.id}</h3>
+              </div>
+              <button
+                type="button"
+                className="lightbox-close"
+                onClick={() => setEditing(null)}
+                aria-label="Close edit modal"
+              >
+                &times;
+              </button>
+            </div>
+
+            {error && <p className="error">{error}</p>}
+
+            <div className="review-field-group">
+              <label className="review-label">Pinned Location</label>
+              <LocationPicker
+                value={form.location}
+                onChange={(loc) => setForm((prev) => ({ ...prev, location: loc }))}
+              />
+              <input
+                className="review-input"
+                name="location"
+                placeholder="Pinned address or nearby landmarks"
+                value={splitLocation(form.location).address}
+                onChange={(e) => {
+                  const { coords } = splitLocation(form.location);
+                  setForm((prev) => ({ ...prev, location: joinLocation(e.target.value, coords) }));
+                }}
+                required
+              />
+            </div>
+
+            <div className="cat-modal-grid">
+              <div className="review-field-group">
+                <label className="review-label" htmlFor="edit-rep-date">Date Seen *</label>
+                <input
+                  id="edit-rep-date"
+                  className="review-input"
+                  type="date"
+                  name="date_seen"
+                  max={today}
+                  value={form.date_seen}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+
+              <div className="review-field-group">
+                <label className="review-label" htmlFor="edit-rep-owned">Does the cat look owned? *</label>
+                <select
+                  id="edit-rep-owned"
+                  className="review-select"
+                  name="looks_owned"
+                  value={form.looks_owned}
+                  onChange={handleChange}
+                  required
+                >
+                  <option value="not_sure">Not sure</option>
+                  <option value="no">No, it looks like a stray</option>
+                  <option value="yes">Yes, it may have an owner</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="review-field-group">
+              <label className="review-label" htmlFor="edit-rep-desc">Description &amp; Notes *</label>
+              <textarea
+                id="edit-rep-desc"
+                className="review-textarea"
+                name="description"
+                rows="3"
+                placeholder="Condition, coat color, behavior, or landmarks..."
+                value={form.description}
+                onChange={handleChange}
+                required
+              />
+            </div>
+
+            <div className="cat-upload-row">
+              {editPhotoPreview || editing.photo ? (
+                <img
+                  src={editPhotoPreview || UPLOADS_URL + editing.photo}
+                  alt="Stray preview"
+                  className="cat-upload-preview"
+                />
+              ) : (
+                <div className="cat-upload-placeholder">No Photo</div>
+              )}
+              <div className="cat-upload-info">
+                <span className="review-label">Stray Cat Photo</span>
+                <p className="muted" style={{ margin: '2px 0 8px', fontSize: 12.5 }}>
+                  {editing.photo ? 'Leave empty to keep your current photo.' : 'JPG, PNG, or WEBP up to 2 MB.'}
+                </p>
+                <label className="btn small secondary file-pick-btn">
+                  {editPhotoPreview || editing.photo ? 'Change Photo' : 'Choose Photo'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    required={!editing.photo}
+                    onChange={(e) => setPhoto(e.target.files[0])}
+                    hidden
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="review-modal-actions">
+              <button type="button" className="btn secondary" onClick={() => setEditing(null)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn" disabled={saving}>
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -313,80 +568,38 @@ export default function MyReports() {
         </Link>
       </div>
 
-      <div className="tabs">
-        <button
-          type="button"
-          className={`tab ${tab === 'active' ? 'active' : ''}`}
-          onClick={() => setTab('active')}
-        >
-          Active ({activeCount})
-        </button>
-        <button
-          type="button"
-          className={`tab ${tab === 'completed' ? 'active' : ''}`}
-          onClick={() => setTab('completed')}
-        >
-          History ({completedCount})
-        </button>
-        <button
-          type="button"
-          className={`tab ${tab === 'all' ? 'active' : ''}`}
-          onClick={() => setTab('all')}
-        >
-          All ({reports.length})
-        </button>
-      </div>
-
-      {editing && (
-        <form className="cat-form" onSubmit={handleSave}>
-          <h3>Edit Report</h3>
-          {error && <p className="error">{error}</p>}
-          <label>
-            Location
-            <LocationPicker
-              value={form.location}
-              onChange={(loc) => setForm((prev) => ({ ...prev, location: loc }))}
-            />
-            <input
-              name="location"
-              placeholder="Location"
-              value={splitLocation(form.location).address}
-              onChange={(e) => {
-                const { coords } = splitLocation(form.location);
-                setForm((prev) => ({ ...prev, location: joinLocation(e.target.value, coords) }));
+      {/* Status Pill Tabs */}
+      <div className="status-tab-row" role="tablist" aria-label="Filter my stray reports">
+        {TABS.map((t) => {
+          const isActive = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`status-tab-pill ${isActive ? 'active' : ''}`}
+              onClick={(e) => {
+                setTab(t.id);
+                e.currentTarget.scrollIntoView({
+                  behavior: 'smooth',
+                  inline: 'center',
+                  block: 'nearest',
+                });
               }}
-              required
-            />
-          </label>
-          <div className="form-grid two">
-            <label>
-              Date seen (required)
-              <input type="date" name="date_seen" max={today} value={form.date_seen} onChange={handleChange} required />
-            </label>
-            <label>
-              Does the cat look owned? (required)
-              <select name="looks_owned" value={form.looks_owned} onChange={handleChange} required>
-                <option value="not_sure">Not sure</option>
-                <option value="no">No, it looks like a stray</option>
-                <option value="yes">Yes, it may have an owner</option>
-              </select>
-            </label>
-          </div>
-          <textarea name="description" rows="3" placeholder="Description (required)" value={form.description} onChange={handleChange} required />
-          <label>
-            Photo {editing.photo ? '(leave empty to keep the current one)' : '(required)'}{' '}
-            <input type="file" accept="image/*" required={!editing.photo} onChange={(e) => setPhoto(e.target.files[0])} />
-          </label>
-          <div className="form-row">
-            <button type="submit" className="btn">Save changes</button>
-            <button type="button" className="btn secondary" onClick={() => setEditing(null)}>Cancel</button>
-          </div>
-        </form>
-      )}
+            >
+              <span>{t.label}</span>
+              <span className="status-tab-count">{t.count}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {listError && <p className="error">{listError}</p>}
 
-      {filteredReports.length === 0 ? (
+      {loading ? (
+        <p className="muted">Loading your reports...</p>
+      ) : filteredReports.length === 0 ? (
         <div className="reports-empty-card">
           <InteractiveTurnCat />
           <p className="reports-empty-title">{emptyMessage}</p>
@@ -395,49 +608,139 @@ export default function MyReports() {
           </p>
         </div>
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Photo</th>
-                <th>Location</th>
-                <th>Date Seen</th>
-                <th>Looks Owned</th>
-                <th>Status</th>
-                <th>Shelter Remarks</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredReports.map((r) => (
-                <tr key={r.id}>
-                  <td>{r.photo ? <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" /> : '-'}</td>
-                  <td>{splitLocation(r.location).address || '-'}</td>
-                  <td className="nowrap">{r.date_seen || '-'}</td>
-                  <td>{OWNED_LABEL[r.looks_owned]}</td>
-                  <td><span className={badgeClass(r.status)}>{r.status}</span></td>
-                  <td>{r.remarks || '-'}</td>
-                  <td>
-                    {r.status === 'Reported' ? (
-                      <>
-                        <button className="btn small" onClick={() => openEdit(r)}>Edit</button>{' '}
-                        <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
-                      </>
-                    ) : ACTIVE_STATUSES.includes(r.status) ? (
-                      <span className="muted" title="Shelter staff are currently reviewing this report">
-                        In Progress
-                      </span>
+        <>
+          {/* Desktop Table */}
+          <div className="table-wrap desktop-only-table">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Photo</th>
+                  <th>Location</th>
+                  <th>Date Seen</th>
+                  <th>Looks Owned</th>
+                  <th>Status</th>
+                  <th>Shelter Remarks</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredReports.map((r) => (
+                  <tr key={r.id}>
+                    <td>
+                      {r.photo ? (
+                        <button
+                          type="button"
+                          className="thumb-btn"
+                          onClick={() => openLightbox(r)}
+                          title="Click to view & zoom photo"
+                        >
+                          <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" />
+                        </button>
+                      ) : (
+                        '-'
+                      )}
+                    </td>
+                    <td>{splitLocation(r.location).address || '-'}</td>
+                    <td className="nowrap">{r.date_seen || '-'}</td>
+                    <td>{OWNED_LABEL[r.looks_owned]}</td>
+                    <td><span className={badgeClass(r.status)}>{r.status}</span></td>
+                    <td style={{ maxWidth: 260 }}>{r.remarks || '-'}</td>
+                    <td className="nowrap">
+                      {r.status === 'Reported' ? (
+                        <>
+                          <button className="btn small" onClick={() => openEdit(r)}>Edit</button>{' '}
+                          <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
+                        </>
+                      ) : ACTIVE_STATUSES.includes(r.status) ? (
+                        <span className="muted" title="Shelter staff are currently reviewing this report">
+                          In Progress
+                        </span>
+                      ) : (
+                        <span className="muted" title="This report has been finalized">
+                          Closed
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Card List (<= 768px) */}
+          <div className="mobile-report-cards">
+            {filteredReports.map((r) => {
+              const cleanAddr = splitLocation(r.location).address || 'Pinned location';
+              const isEditable = r.status === 'Reported';
+              const isInProgress = ACTIVE_STATUSES.includes(r.status) && !isEditable;
+
+              return (
+                <article key={r.id} className="m-report-card">
+                  <div className="m-report-head">
+                    {r.photo ? (
+                      <button
+                        type="button"
+                        className="thumb-btn"
+                        onClick={() => openLightbox(r)}
+                        title="Tap to view & zoom photo"
+                      >
+                        <img className="m-report-thumb" src={UPLOADS_URL + r.photo} alt="Reported stray" />
+                      </button>
                     ) : (
-                      <span className="muted" title="This report has been finalized">
-                        Closed
+                      <div className="m-report-thumb m-report-no-photo">No Photo</div>
+                    )}
+
+                    <div className="m-report-title-col">
+                      <div className="m-report-top-line">
+                        <span className="m-report-id">#{r.id}</span>
+                        <span className={badgeClass(r.status)}>{r.status}</span>
+                      </div>
+                      <h4 className="m-report-address">{cleanAddr}</h4>
+                      <div className="m-report-sub">
+                        Seen {r.date_seen || 'Unknown date'} &bull; Owned: {OWNED_LABEL[r.looks_owned] || 'Not sure'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="m-report-meta">
+                    {r.description && (
+                      <div className="m-report-row">
+                        <span className="m-report-label">Details</span>
+                        <span className="m-report-val">{r.description}</span>
+                      </div>
+                    )}
+                    <div className="m-report-row">
+                      <span className="m-report-label">Shelter Note</span>
+                      <span className="m-report-val">{r.remarks || 'Awaiting shelter review'}</span>
+                    </div>
+                  </div>
+
+                  <div className="m-report-actions">
+                    {isEditable ? (
+                      <>
+                        <button type="button" className="btn small" onClick={() => openEdit(r)}>
+                          Edit
+                        </button>
+                        <button type="button" className="btn small danger" onClick={() => handleDelete(r)}>
+                          Delete
+                        </button>
+                      </>
+                    ) : (
+                      <span
+                        className="muted m-report-full-btn"
+                        style={{ textAlign: 'center', fontSize: 12.5, padding: '6px 0' }}
+                      >
+                        {isInProgress
+                          ? 'Shelter staff are currently reviewing this report'
+                          : 'This report has been finalized'}
                       </span>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );
