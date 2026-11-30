@@ -16,10 +16,10 @@ const COLORS = [
 ];
 
 const AGE_GROUPS = [
-  'Kitten (0–6 months)',
-  'Young (7 months–2 years)',
-  'Adult (3–7 years)',
-  'Senior (8+ years)',
+  'Kitten (under 6 months)',
+  'Young (6 months to 1 year)',
+  'Adult (1 to 7 years)',
+  'Senior (over 7 years)',
 ];
 
 const OWNED_LABEL = { yes: 'Yes', no: 'No', not_sure: 'Not sure' };
@@ -86,7 +86,7 @@ export default function ManageStrayReports() {
     name: '',
     breed_id: '',
     gender: 'Unknown',
-    age: 'Adult (3–7 years)',
+    age: 'Adult (1 to 7 years)',
     color: '',
     status: 'In Shelter',
     vaccinated: false,
@@ -170,7 +170,7 @@ export default function ManageStrayReports() {
     const cleanAddr = splitLocation(r.location).address;
     const matchedColor = COLORS.find((c) =>
       (r.description || '').toLowerCase().includes(c.toLowerCase())
-    ) || '';
+    ) || 'Other';
 
     setReviewing(null);
     setPromoting(r);
@@ -181,7 +181,7 @@ export default function ManageStrayReports() {
       name: '',
       breed_id: breeds[0]?.id || '',
       gender: 'Unknown',
-      age: 'Adult (3–7 years)',
+      age: 'Adult (1 to 7 years)',
       color: matchedColor,
       status: 'In Shelter',
       vaccinated: false,
@@ -311,34 +311,34 @@ export default function ManageStrayReports() {
       </div>
 
       {/* Active Queue vs. Rescued/Closed History Tabs */}
-      <div className="tabs" role="tablist" aria-label="Stray report queues">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'active'}
-          className={`tab ${tab === 'active' ? 'active' : ''}`}
-          onClick={() => handleTabChange('active')}
-        >
-          Active Queue ({activeCount})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'completed'}
-          className={`tab ${tab === 'completed' ? 'active' : ''}`}
-          onClick={() => handleTabChange('completed')}
-        >
-          Rescued &amp; Closed ({completedCount})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'all'}
-          className={`tab ${tab === 'all' ? 'active' : ''}`}
-          onClick={() => handleTabChange('all')}
-        >
-          All Reports ({reports.length})
-        </button>
+      <div className="status-tab-row" role="tablist" aria-label="Stray report queues">
+        {[
+          { id: 'active', label: 'Active Queue', count: activeCount },
+          { id: 'completed', label: 'Rescued & Closed', count: completedCount },
+          { id: 'all', label: 'All Reports', count: reports.length },
+        ].map((item) => {
+          const isActive = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`status-tab-pill ${isActive ? 'active' : ''}`}
+              onClick={(e) => {
+                handleTabChange(item.id);
+                e.currentTarget.scrollIntoView({
+                  behavior: 'smooth',
+                  inline: 'center',
+                  block: 'nearest',
+                });
+              }}
+            >
+              <span>{item.label}</span>
+              <span className="status-tab-count">{item.count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Image Lightbox Modal */}
@@ -583,13 +583,14 @@ export default function ManageStrayReports() {
               </div>
 
               <div className="review-field-group">
-                <label className="review-label">Breed</label>
+                <label className="review-label">Breed *</label>
                 <select
                   className="review-select"
                   value={promoteForm.breed_id}
                   onChange={(e) => setPromoteForm({ ...promoteForm, breed_id: e.target.value })}
+                  required
                 >
-                  <option value="">Domestic / Mixed</option>
+                  <option value="">Select breed</option>
                   {breeds.map((b) => (
                     <option key={b.id} value={b.id}>{b.breed_name}</option>
                   ))}
@@ -627,7 +628,6 @@ export default function ManageStrayReports() {
                   value={promoteForm.color}
                   onChange={(e) => setPromoteForm({ ...promoteForm, color: e.target.value })}
                 >
-                  <option value="">Select coat color</option>
                   {COLORS.map((c) => <option key={c}>{c}</option>)}
                 </select>
               </div>
@@ -653,11 +653,12 @@ export default function ManageStrayReports() {
             </div>
 
             <div className="review-field-group">
-              <label className="review-label">Personality &amp; Rescue Story</label>
+              <label className="review-label">Personality &amp; Rescue Story *</label>
               <textarea
                 className="review-textarea"
                 value={promoteForm.description}
                 onChange={(e) => setPromoteForm({ ...promoteForm, description: e.target.value })}
+                required
               />
             </div>
 
@@ -753,80 +754,188 @@ export default function ManageStrayReports() {
           subtitle={emptySubtitle}
         />
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Photo</th>
-                <th>Reported By</th>
-                <th>Location</th>
-                <th>Date Seen</th>
-                <th>Looks Owned</th>
-                <th>Status</th>
-                <th>Remarks</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {visibleReports.map((r) => (
-                <tr key={r.id}>
-                  <td>
+        <>
+          {/* Desktop Table */}
+          <div className="table-wrap desktop-only-table">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Photo</th>
+                  <th>Reported By</th>
+                  <th>Location &amp; Date Seen</th>
+                  <th>Looks Owned</th>
+                  <th>Status</th>
+                  <th>Remarks</th>
+                  <th>Actions</th>
+                  <th>Shelter Catalog</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleReports.map((r) => {
+                  const isReadyToPromote = PROMOTABLE_STATUSES.includes(r.status);
+                  const isPromoted = Boolean(promotedIds[r.id]);
+
+                  return (
+                    <tr key={r.id}>
+                      <td>
+                        {r.photo ? (
+                          <button
+                            type="button"
+                            className="thumb-btn"
+                            onClick={() => setPreviewReport(r)}
+                            title="Click to view full photo"
+                          >
+                            <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" />
+                          </button>
+                        ) : (
+                          '-'
+                        )}
+                      </td>
+                      <td>
+                        <strong>{r.reported_by}</strong>
+                        <br />
+                        <small className="muted">{r.contact || ''}</small>
+                      </td>
+                      <td>
+                        <div style={{ fontWeight: 500 }}>{splitLocation(r.location).address}</div>
+                        <small className="muted">
+                          {r.date_seen ? `Seen ${r.date_seen} • ` : ''}
+                          <a href={getMapsUrl(r.location)} target="_blank" rel="noreferrer" className="map-ext-link">
+                            Google Maps ↗
+                          </a>
+                        </small>
+                      </td>
+                      <td className="nowrap">{OWNED_LABEL[r.looks_owned]}</td>
+                      <td><span className={badgeClass(r.status)}>{r.status}</span></td>
+                      <td style={{ maxWidth: 260 }}>{r.remarks || '-'}</td>
+                      <td className="nowrap">
+                        <button className="btn small" onClick={() => openReview(r)}>Review</button>{' '}
+                        <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
+                      </td>
+                      <td className="nowrap">
+                        {isPromoted ? (
+                          <button
+                            type="button"
+                            className="btn small secondary"
+                            onClick={() => navigate('/admin/cats')}
+                          >
+                            ✓ In Shelter Cats
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className={`btn small promote-btn ${isReadyToPromote ? 'ready' : 'locked'}`}
+                            disabled={!isReadyToPromote}
+                            title={
+                              isReadyToPromote
+                                ? 'Add this rescued cat to Shelter Cats'
+                                : 'Set status to Rescued or In Shelter first'
+                            }
+                            onClick={() => isReadyToPromote && openPromote(r)}
+                          >
+                            Promote for Adoption
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Card List (<= 768px) */}
+          <div className="mobile-report-cards">
+            {visibleReports.map((r) => {
+              const isReadyToPromote = PROMOTABLE_STATUSES.includes(r.status);
+              const isPromoted = Boolean(promotedIds[r.id]);
+              const cleanAddr = splitLocation(r.location).address;
+
+              return (
+                <article key={r.id} className="m-report-card">
+                  {/* Top Header: Photo + Location Title + Status */}
+                  <div className="m-report-head">
                     {r.photo ? (
                       <button
                         type="button"
                         className="thumb-btn"
                         onClick={() => setPreviewReport(r)}
-                        title="Click to view full photo"
+                        title="Tap to enlarge photo"
                       >
-                        <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" />
+                        <img className="m-report-thumb" src={UPLOADS_URL + r.photo} alt="stray" />
                       </button>
                     ) : (
-                      '-'
+                      <div className="m-report-thumb m-report-no-photo">No Photo</div>
                     )}
-                  </td>
-                  <td>
-                    <strong>{r.reported_by}</strong>
-                    <br />
-                    <small className="muted">{r.contact || ''}</small>
-                  </td>
-                  <td>
-                    <div>{splitLocation(r.location).address}</div>
-                    <a href={getMapsUrl(r.location)} target="_blank" rel="noreferrer" className="map-ext-link">
-                      Open in Google Maps ↗
-                    </a>
-                  </td>
-                  <td className="nowrap">{r.date_seen || '-'}</td>
-                  <td>{OWNED_LABEL[r.looks_owned]}</td>
-                  <td><span className={badgeClass(r.status)}>{r.status}</span></td>
-                  <td>{r.remarks || '-'}</td>
-                  <td>
-                    <button className="btn small" onClick={() => openReview(r)}>Review</button>{' '}
-                    {PROMOTABLE_STATUSES.includes(r.status) && (
-                      promotedIds[r.id] ? (
-                        <button
-                          type="button"
-                          className="btn small secondary"
-                          onClick={() => navigate('/admin/cats')}
-                        >
-                          ✓ In Shelter Cats
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="btn small secondary"
-                          onClick={() => openPromote(r)}
-                        >
-                          + Promote
-                        </button>
-                      )
-                    )}{' '}
-                    <button className="btn small danger" onClick={() => handleDelete(r)}>Delete</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+
+                    <div className="m-report-title-col">
+                      <div className="m-report-top-line">
+                        <span className="m-report-id">#{r.id}</span>
+                        <span className={badgeClass(r.status)}>{r.status}</span>
+                      </div>
+                      <h4 className="m-report-address">{cleanAddr}</h4>
+                      <div className="m-report-sub">
+                        {r.date_seen && <span>Seen {r.date_seen} &bull; </span>}
+                        <a href={getMapsUrl(r.location)} target="_blank" rel="noreferrer" className="map-ext-link">
+                          Maps ↗
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Clean Metadata Strip */}
+                  <div className="m-report-meta">
+                    <div className="m-report-row">
+                      <span className="m-report-label">Reporter</span>
+                      <span className="m-report-val">
+                        <strong>{r.reported_by}</strong>
+                        {r.contact ? ` • ${r.contact}` : ''}
+                      </span>
+                    </div>
+                    <div className="m-report-row">
+                      <span className="m-report-label">Owned Clue</span>
+                      <span className="m-report-val">{OWNED_LABEL[r.looks_owned]}</span>
+                    </div>
+                    {r.remarks && (
+                      <div className="m-report-row">
+                        <span className="m-report-label">Remarks</span>
+                        <span className="m-report-val">{r.remarks}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Card Footer Buttons */}
+                  <div className="m-report-actions">
+                    <button type="button" className="btn small" onClick={() => openReview(r)}>
+                      Review
+                    </button>
+                    <button type="button" className="btn small danger" onClick={() => handleDelete(r)}>
+                      Delete
+                    </button>
+                    {isPromoted ? (
+                      <button
+                        type="button"
+                        className="btn small secondary m-report-full-btn"
+                        onClick={() => navigate('/admin/cats')}
+                      >
+                        ✓ In Shelter Cats
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`btn small promote-btn m-report-full-btn ${isReadyToPromote ? 'ready' : 'locked'}`}
+                        disabled={!isReadyToPromote}
+                        onClick={() => isReadyToPromote && openPromote(r)}
+                      >
+                        Promote for Adoption
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
       )}
     </div>
   );

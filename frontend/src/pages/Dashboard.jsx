@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import CatHouseBanner from '../components/CatHouseBanner';
+import { splitLocation } from '../components/LocationPicker';
 
 const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
 
@@ -80,6 +81,7 @@ export default function Dashboard() {
 
   const c = data.cards;
   const isAdmin = data.role === 'admin';
+  const recentStrays = data.recentStrays || [];
 
   return (
     <div className="dash-wrap">
@@ -133,72 +135,177 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="section-card">
-        <div className="section-card-head">
-          <div>
-            <span className="dash-eyebrow" style={{ marginBottom: 2 }}>
-              {isAdmin ? 'Live Queue' : 'Adoption Activity'}
-            </span>
-            <h3>{isAdmin ? 'Recent Adoption Requests' : 'My Recent Requests'}</h3>
-          </div>
-          <Link to={isAdmin ? '/admin/requests' : '/my-requests'} className="section-link">
-            View all &rarr;
-          </Link>
-        </div>
-
-        {data.recent.length === 0 ? (
-          <div className="recent-empty-box humorous">
-            <CatInBoxIllustration />
-            <div className="recent-empty-copy">
-              <span className="box-joke-tag">IF I FITS, I SITS</span>
-              <strong>
-                {isAdmin
-                  ? 'The adoption inbox is emptier than a cardboard box!'
-                  : 'No adoption requests in the box yet!'}
-              </strong>
-              <p className="muted" style={{ margin: '3px 0 0', fontSize: 13 }}>
-                {isAdmin
-                  ? 'All quiet on the purr-front. New adoption applications will pop up right here.'
-                  : 'Our rescue cats are currently practicing their best "take me home" eyes whenever you are ready.'}
-              </p>
-            </div>
-          </div>
-        ) : (
-          <div className="recent-request-list">
-            {data.recent.map((r) => (
-              <Link
-                key={r.id}
-                to={isAdmin ? '/admin/requests' : '/my-requests'}
-                className="recent-request-item"
-              >
-                <div className="recent-request-left">
-                  <span className="recent-paw-circle" aria-hidden="true">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M12 5c-2.5 0-4.5 1-6 2.5L4 4v5.5C3.4 10.6 3 11.8 3 13c0 4.4 4 8 9 8s9-3.6 9-8c0-1.2-.4-2.4-1-3.5V4l-2 3.5C16.5 6 14.5 5 12 5z" />
-                    </svg>
-                  </span>
-                  <div>
-                    <strong className="recent-cat-title">{r.cat_name}</strong>
-                    <span className="recent-cat-meta">
-                      {isAdmin && r.requested_by ? `Requested by ${r.requested_by} • ` : 'Submitted '}
-                      {new Date(r.created_at).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="recent-request-right">
-                  <span className={badgeClass(r.status)}>{r.status}</span>
-                  <span className="stat-arrow" aria-hidden="true">&rarr;</span>
-                </div>
+      {isAdmin ? (
+        <div className="admin-live-grid">
+          {/* Left Column: Recent Stray Reports */}
+          <div className="section-card">
+            <div className="section-card-head">
+              <div>
+                <span className="dash-eyebrow" style={{ marginBottom: 2 }}>Rescue Intake</span>
+                <h3>Recent Stray Reports</h3>
+              </div>
+              <Link to="/admin/stray-reports" className="section-link">
+                View all &rarr;
               </Link>
-            ))}
+            </div>
+
+            {recentStrays.length === 0 ? (
+              <div className="recent-empty-box humorous">
+                <CatInBoxIllustration />
+                <div className="recent-empty-copy">
+                  <span className="box-joke-tag">ALL CLEAR</span>
+                  <strong>No stray sightings logged yet!</strong>
+                  <p className="muted" style={{ margin: '3px 0 0', fontSize: 13 }}>
+                    Community stray cat reports will show up here for quick dispatch.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="recent-request-list">
+                {recentStrays.map((s) => (
+                  <Link key={s.id} to="/admin/stray-reports" className="recent-request-item">
+                    <div className="recent-request-left">
+                      <span className="recent-paw-circle" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                          <circle cx="12" cy="10" r="3" />
+                        </svg>
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <strong className="recent-cat-title">{splitLocation(s.location).address}</strong>
+                        <span className="recent-cat-meta">
+                          Reported by {s.reported_by} &bull;{' '}
+                          {new Date(s.created_at).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="recent-request-right">
+                      <span className={badgeClass(s.status)}>{s.status}</span>
+                      <span className="stat-arrow" aria-hidden="true">&rarr;</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+
+          {/* Right Column: Recent Adoption Requests */}
+          <div className="section-card">
+            <div className="section-card-head">
+              <div>
+                <span className="dash-eyebrow" style={{ marginBottom: 2 }}>Live Queue</span>
+                <h3>Recent Adoption Requests</h3>
+              </div>
+              <Link to="/admin/requests" className="section-link">
+                View all &rarr;
+              </Link>
+            </div>
+
+            {data.recent.length === 0 ? (
+              <div className="recent-empty-box humorous">
+                <CatInBoxIllustration />
+                <div className="recent-empty-copy">
+                  <span className="box-joke-tag">IF I FITS, I SITS</span>
+                  <strong>The adoption inbox is emptier than a cardboard box!</strong>
+                  <p className="muted" style={{ margin: '3px 0 0', fontSize: 13 }}>
+                    All quiet on the purr-front. New adoption applications will pop up right here.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="recent-request-list">
+                {data.recent.map((r) => (
+                  <Link key={r.id} to="/admin/requests" className="recent-request-item">
+                    <div className="recent-request-left">
+                      <span className="recent-paw-circle" aria-hidden="true">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M12 5c-2.5 0-4.5 1-6 2.5L4 4v5.5C3.4 10.6 3 11.8 3 13c0 4.4 4 8 9 8s9-3.6 9-8c0-1.2-.4-2.4-1-3.5V4l-2 3.5C16.5 6 14.5 5 12 5z" />
+                        </svg>
+                      </span>
+                      <div>
+                        <strong className="recent-cat-title">{r.cat_name}</strong>
+                        <span className="recent-cat-meta">
+                          {r.requested_by ? `Requested by ${r.requested_by} • ` : 'Submitted '}
+                          {new Date(r.created_at).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric',
+                          })}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="recent-request-right">
+                      <span className={badgeClass(r.status)}>{r.status}</span>
+                      <span className="stat-arrow" aria-hidden="true">&rarr;</span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="section-card">
+          <div className="section-card-head">
+            <div>
+              <span className="dash-eyebrow" style={{ marginBottom: 2 }}>Adoption Activity</span>
+              <h3>My Recent Requests</h3>
+            </div>
+            <Link to="/my-requests" className="section-link">
+              View all &rarr;
+            </Link>
+          </div>
+
+          {data.recent.length === 0 ? (
+            <div className="recent-empty-box humorous">
+              <CatInBoxIllustration />
+              <div className="recent-empty-copy">
+                <span className="box-joke-tag">IF I FITS, I SITS</span>
+                <strong>No adoption requests in the box yet!</strong>
+                <p className="muted" style={{ margin: '3px 0 0', fontSize: 13 }}>
+                  Our rescue cats are currently practicing their best "take me home" eyes whenever you are ready.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="recent-request-list">
+              {data.recent.map((r) => (
+                <Link key={r.id} to="/my-requests" className="recent-request-item">
+                  <div className="recent-request-left">
+                    <span className="recent-paw-circle" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M12 5c-2.5 0-4.5 1-6 2.5L4 4v5.5C3.4 10.6 3 11.8 3 13c0 4.4 4 8 9 8s9-3.6 9-8c0-1.2-.4-2.4-1-3.5V4l-2 3.5C16.5 6 14.5 5 12 5z" />
+                      </svg>
+                    </span>
+                    <div>
+                      <strong className="recent-cat-title">{r.cat_name}</strong>
+                      <span className="recent-cat-meta">
+                        Submitted{' '}
+                        {new Date(r.created_at).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="recent-request-right">
+                    <span className={badgeClass(r.status)}>{r.status}</span>
+                    <span className="stat-arrow" aria-hidden="true">&rarr;</span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

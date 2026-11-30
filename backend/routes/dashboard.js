@@ -31,6 +31,14 @@ router.get('/', verifyToken, async (req, res) => {
          ORDER BY ar.created_at DESC
          LIMIT 5`
       );
+      const [recentStrays] = await db.query(
+        `SELECT r.id, r.location, r.status, r.created_at,
+                u.full_name AS reported_by
+         FROM stray_reports r
+         JOIN users u ON r.user_id = u.id
+         ORDER BY r.created_at DESC
+         LIMIT 5`
+      );
 
       return res.json({
         role: 'admin',
@@ -44,6 +52,7 @@ router.get('/', verifyToken, async (req, res) => {
           totalClients: Number(users.total),
         },
         recent,
+        recentStrays,
       });
     }
 

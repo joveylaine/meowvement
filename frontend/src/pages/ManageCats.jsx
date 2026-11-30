@@ -202,7 +202,14 @@ export default function ManageCats() {
               role="tab"
               aria-selected={isActive}
               className={`status-tab-pill ${isActive ? 'active' : ''}`}
-              onClick={() => setFilters({ ...filters, status: tab === 'All' ? '' : tab })}
+              onClick={(e) => {
+                setFilters({ ...filters, status: tab === 'All' ? '' : tab });
+                e.currentTarget.scrollIntoView({
+                  behavior: 'smooth',
+                  inline: 'center',
+                  block: 'nearest',
+                });
+              }}
             >
               <span>{tab}</span>
               <span className="status-tab-count">{statusCounts[tab] ?? 0}</span>
@@ -229,7 +236,7 @@ export default function ManageCats() {
           <option>Female</option>
           <option>Unknown</option>
         </select>
-        <select name="status" value={filters.status} onChange={handleFilter}>
+        <select name="status" value={filters.status} onChange={handleFilter} style={{ gridColumn: '1 / -1' }}>
           <option value="">All statuses</option>
           {STATUSES.map((s) => <option key={s}>{s}</option>)}
         </select>
@@ -467,64 +474,138 @@ export default function ManageCats() {
           }
         />
       ) : (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Photo</th>
-                <th>Name &amp; Coat</th>
-                <th>Breed</th>
-                <th>Gender</th>
-                <th>Age</th>
-                <th>Medical</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredCats.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    {c.photo ? (
-                      <button
-                        type="button"
-                        className="thumb-btn"
-                        onClick={() => setPreviewCat(c)}
-                        title="Click to enlarge"
-                      >
-                        <img className="thumb" src={UPLOADS_URL + c.photo} alt={c.name} />
-                      </button>
-                    ) : (
-                      '-'
-                    )}
-                  </td>
-                  <td>
-                    <strong style={{ display: 'block', textTransform: 'capitalize' }}>{c.name}</strong>
-                    <span className="muted" style={{ fontSize: 12 }}>{c.color || 'Unknown coat'}</span>
-                  </td>
-                  <td>{c.breed || '-'}</td>
-                  <td>{c.gender}</td>
-                  <td className="nowrap">{c.age ? c.age.split(' (')[0] : '-'}</td>
-                  <td>
-                    <div className="med-tag-row">
-                      <span className={`med-tag ${c.vaccinated ? 'yes' : 'no'}`}>
-                        {c.vaccinated ? '✓ Vax' : 'No Vax'}
-                      </span>
-                      <span className={`med-tag ${c.neutered ? 'yes' : 'no'}`}>
-                        {c.neutered ? '✓ Fixed' : 'Unfixed'}
-                      </span>
-                    </div>
-                  </td>
-                  <td><span className={statusBadgeClass(c.status)}>{c.status}</span></td>
-                  <td className="nowrap">
-                    <button className="btn small" onClick={() => openEdit(c)}>Edit</button>{' '}
-                    <button className="btn small danger" onClick={() => handleDelete(c)}>Delete</button>
-                  </td>
+        <>
+          {/* Desktop Table */}
+          <div className="table-wrap desktop-only-table">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Photo</th>
+                  <th>Name &amp; Coat</th>
+                  <th>Breed</th>
+                  <th>Gender</th>
+                  <th>Age</th>
+                  <th>Medical</th>
+                  <th>Status</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {filteredCats.map((c) => (
+                  <tr key={c.id}>
+                    <td>
+                      {c.photo ? (
+                        <button
+                          type="button"
+                          className="thumb-btn"
+                          onClick={() => setPreviewCat(c)}
+                          title="Click to enlarge"
+                        >
+                          <img className="thumb" src={UPLOADS_URL + c.photo} alt={c.name} />
+                        </button>
+                      ) : (
+                        '-'
+                      )}
+                    </td>
+                    <td>
+                      <strong style={{ display: 'block', textTransform: 'capitalize' }}>{c.name}</strong>
+                      <span className="muted" style={{ fontSize: 12 }}>{c.color || 'Unknown coat'}</span>
+                    </td>
+                    <td>{c.breed || '-'}</td>
+                    <td>{c.gender}</td>
+                    <td className="nowrap">{c.age ? c.age.split(' (')[0] : '-'}</td>
+                    <td>
+                      <div className="med-tag-row">
+                        <span className={`med-tag ${c.vaccinated ? 'yes' : 'no'}`}>
+                          {c.vaccinated ? '✓ Vax' : 'No Vax'}
+                        </span>
+                        <span className={`med-tag ${c.neutered ? 'yes' : 'no'}`}>
+                          {c.neutered ? '✓ Fixed' : 'Unfixed'}
+                        </span>
+                      </div>
+                    </td>
+                    <td><span className={statusBadgeClass(c.status)}>{c.status}</span></td>
+                    <td className="nowrap">
+                      <button className="btn small" onClick={() => openEdit(c)}>Edit</button>{' '}
+                      <button className="btn small danger" onClick={() => handleDelete(c)}>Delete</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Card List (<= 768px) */}
+          <div className="mobile-report-cards">
+            {filteredCats.map((c) => (
+              <article key={c.id} className="m-report-card">
+                <div className="m-report-head">
+                  {c.photo ? (
+                    <button
+                      type="button"
+                      className="thumb-btn"
+                      onClick={() => setPreviewCat(c)}
+                      title="Tap to enlarge photo"
+                    >
+                      <img className="m-report-thumb" src={UPLOADS_URL + c.photo} alt={c.name} />
+                    </button>
+                  ) : (
+                    <div className="m-report-thumb m-report-no-photo">No Photo</div>
+                  )}
+
+                  <div className="m-report-title-col">
+                    <div className="m-report-top-line">
+                      <span className="m-report-id">#{c.id}</span>
+                      <span className={statusBadgeClass(c.status)}>{c.status}</span>
+                    </div>
+                    <h4 className="m-report-address" style={{ textTransform: 'capitalize' }}>
+                      {c.name}
+                    </h4>
+                    <div className="m-report-sub">
+                      {c.color || 'Unknown coat'} &bull; {c.gender}
+                      {c.age ? ` • ${c.age.split(' (')[0]}` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="m-report-meta">
+                  <div className="m-report-row">
+                    <span className="m-report-label">Breed</span>
+                    <span className="m-report-val">{c.breed || 'Mixed / Unknown'}</span>
+                  </div>
+                  <div className="m-report-row">
+                    <span className="m-report-label">Medical</span>
+                    <span className="m-report-val">
+                      <span className="med-tag-row">
+                        <span className={`med-tag ${c.vaccinated ? 'yes' : 'no'}`}>
+                          {c.vaccinated ? '✓ Vax' : 'No Vax'}
+                        </span>
+                        <span className={`med-tag ${c.neutered ? 'yes' : 'no'}`}>
+                          {c.neutered ? '✓ Fixed' : 'Unfixed'}
+                        </span>
+                      </span>
+                    </span>
+                  </div>
+                  {c.description && (
+                    <div className="m-report-row">
+                      <span className="m-report-label">About</span>
+                      <span className="m-report-val">{c.description}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="m-report-actions">
+                  <button type="button" className="btn small" onClick={() => openEdit(c)}>
+                    Edit
+                  </button>
+                  <button type="button" className="btn small danger" onClick={() => handleDelete(c)}>
+                    Delete
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </>
       )}
     </div>
   );

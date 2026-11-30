@@ -243,6 +243,26 @@
   white-space: nowrap;
 }
 
+/* Promote-to-Shelter-Cats Action Button */
+.btn.promote-btn.ready {
+  background: #D8F2E3;
+  color: #196B3B;
+  border: 1px solid #9ED8B8;
+}
+
+.btn.promote-btn.ready:hover {
+  background: #C3EAD4;
+}
+
+.btn.promote-btn.locked,
+.btn.promote-btn:disabled {
+  background: #EFECE6;
+  color: #8A8175;
+  border: 1px solid #DDD6C9;
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
 /* Thumbnails & Badges */
 .thumb {
   width: 42px;
@@ -873,6 +893,11 @@
   margin-top: 16px;
 }
 
+/* Hidden on desktop, displayed on mobile <= 768px */
+.mobile-report-cards {
+  display: none;
+}
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -892,15 +917,166 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  .desktop-only-table {
+    display: none;
+  }
+
+  .mobile-report-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .tabs .tab {
+    justify-content: center;
+    text-align: center;
+    padding: 7px 6px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  .mv-search-bar {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
   .mv-search-input-wrap {
     flex: 1 1 100%;
     max-width: 100%;
   }
 
+  .mv-status-select {
+    width: 100%;
+  }
+
   .mv-search-count {
     margin-left: 0;
     width: 100%;
+  }
+
+  .m-report-card {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+    box-shadow: 0 3px 10px rgba(34, 24, 12, 0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .m-report-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .m-report-thumb {
+    width: 68px;
+    height: 68px;
+    object-fit: cover;
+    border-radius: 12px;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .m-report-no-photo {
+    background: var(--page-bg);
+    border: 1px solid var(--border);
+    color: var(--gray);
+    font-size: 11px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .m-report-title-col {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .m-report-top-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .m-report-id {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--gray);
+  }
+
+  .m-report-address {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--black);
+  }
+
+  .m-report-sub {
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--gray);
+  }
+
+  .m-report-meta {
+    background: var(--page-bg);
+    border: 1px solid #EFE4D4;
+    border-radius: 11px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .m-report-row {
+    display: grid;
+    grid-template-columns: 82px 1fr;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+
+  .m-report-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--gray);
+    padding-top: 1px;
+  }
+
+  .m-report-val {
+    color: var(--black);
+    word-break: break-word;
+  }
+
+  .m-report-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .m-report-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .m-report-full-btn {
+    grid-column: 1 / -1;
   }
 }
 
@@ -909,9 +1085,13 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 12px;
     scrollbar-width: none;
-    gap: 6px;
-    padding-bottom: 2px;
+    gap: 8px;
+    padding: 2px 24px 4px 2px;
+    mask-image: linear-gradient(to right, #000 86%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 100%);
   }
 
   .status-tab-row::-webkit-scrollbar {
@@ -920,9 +1100,10 @@
 
   .status-tab-pill {
     flex: 0 0 auto;
+    scroll-snap-align: start;
     white-space: nowrap;
-    padding: 6px 12px;
-    font-size: 12px;
+    padding: 7px 13px;
+    font-size: 12.5px;
   }
 
   .filter-bar {
