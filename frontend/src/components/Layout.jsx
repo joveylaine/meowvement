@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
-import { NavLink, Outlet, Link, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import CatAvatar, {
+  AVATAR_CHANGE_EVENT,
+  getSavedCatAvatar,
+} from './CatAvatar';
 
 function NavIcon({ name }) {
   const props = { width: 17, height: 17, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -49,20 +53,45 @@ const clientMenu = [
 export default function Layout() {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [avatarId, setAvatarId] = useState(() => getSavedCatAvatar(user?.id));
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     setSidebarOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    setAvatarId(getSavedCatAvatar(user?.id));
+  }, [user?.id]);
+
+  useEffect(() => {
+    const handleAvatarChange = (e) => {
+      if (!e.detail || e.detail.userId === user?.id) {
+        setAvatarId(getSavedCatAvatar(user?.id));
+      }
+    };
+    const handleStorage = () => setAvatarId(getSavedCatAvatar(user?.id));
+
+    window.addEventListener(AVATAR_CHANGE_EVENT, handleAvatarChange);
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener(AVATAR_CHANGE_EVENT, handleAvatarChange);
+      window.removeEventListener('storage', handleStorage);
+    };
+  }, [user?.id]);
+
   const isAdmin = user.role === 'admin';
   const menu = isAdmin ? adminMenu : clientMenu;
-  const initials = (user.full_name || 'U')
-    .split(' ')
-    .map((n) => n[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
+  const showBack = location.pathname !== '/dashboard';
+
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1);
+    } else {
+      navigate('/dashboard');
+    }
+  };
 
   return (
     <div className={`app-shell ${isAdmin ? 'admin-theme' : ''}`}>
@@ -115,25 +144,46 @@ export default function Layout() {
 
       <div className="main">
         <header className="topbar">
-          <button
-            type="button"
-            className="mobile-menu-btn"
-            onClick={() => setSidebarOpen(true)}
-            aria-label="Open navigation menu"
-          >
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-            <span>Menu</span>
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation menu"
+              style={{ padding: '8px 10px' }}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
 
-          <div className="topbar-profile">
-            <span className="topbar-avatar">{initials}</span>
-            <span className="topbar-user">{user.full_name}</span>
-            <span className={`role-pill ${isAdmin ? 'admin' : ''}`}>{user.role}</span>
+            {showBack && (
+              <button
+                type="button"
+                className="mobile-menu-btn"
+                onClick={handleBack}
+                aria-label="Go back"
+                style={{ padding: '8px 13px' }}
+              >
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>Back</span>
+              </button>
+            )}
           </div>
+
+          <Link
+            to="/profile"
+            className="topbar-profile"
+            style={{ textDecoration: 'none', color: 'inherit' }}
+            title="View Profile"
+          >
+            <CatAvatar avatarId={avatarId} name={user.full_name} size={30} />
+            <span className="topbar-user">{user.full_name}</span>
+          </Link>
         </header>
 
         <main className="content">
