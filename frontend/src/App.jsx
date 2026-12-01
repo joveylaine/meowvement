@@ -20,10 +20,12 @@ import ManageRequests from './pages/ManageRequests';
 import Reports from './pages/Reports';
 import ManageUsers from './pages/ManageUsers';
 import Profile from './pages/Profile';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth();
-  return user ? children : <Navigate to="/login" />;
+  return user ? children : <Navigate to="/" replace />;
 }
 
 function AdminRoute({ children }) {
@@ -35,6 +37,8 @@ export default function App() {
   return (
     <Routes>
       {/* Public pages */}
+      <Route path="/reset-password/:token" element={<ResetPassword />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/" element={<Landing />} />
       <Route path="/about" element={<About />} />
       <Route path="/login" element={<Login />} />
@@ -62,6 +66,9 @@ export default function App() {
         <Route path="/admin/reports" element={<AdminRoute><Reports /></AdminRoute>} />
         <Route path="/admin/logs" element={<AdminRoute><ActivityLogs /></AdminRoute>} />
       </Route>
+
+      {/* Fallback for unknown routes */}
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

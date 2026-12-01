@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import CatAvatar, {
@@ -8,7 +9,8 @@ import CatAvatar, {
 } from '../components/CatAvatar';
 
 export default function Profile() {
-  const { user, updateUser } = useAuth();
+  const navigate = useNavigate();
+  const { user, logout, updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [selectedAvatar, setSelectedAvatar] = useState('initials');
   const [form, setForm] = useState({ full_name: '', contact_number: '', address: '' });
@@ -86,6 +88,11 @@ export default function Profile() {
     } catch (err) {
       setPwError(err.response?.data?.message || 'Something went wrong');
     }
+  };
+
+  const handleForgotPasswordRedirect = () => {
+    navigate('/forgot-password', { replace: true });
+    logout();
   };
 
   if (!profile) return error ? <p className="error">{error}</p> : <p className="muted">Loading...</p>;
@@ -319,8 +326,26 @@ export default function Profile() {
               required
             />
           </label>
-          <div className="form-row">
+          <div
+            className="form-row"
+            style={{ justifyContent: 'space-between', alignItems: 'center' }}
+          >
             <button type="submit" className="btn">Change password</button>
+            <button
+              type="button"
+              onClick={handleForgotPasswordRedirect}
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                fontSize: 13,
+                color: 'var(--gold-dark)',
+                textDecoration: 'underline',
+                cursor: 'pointer',
+              }}
+            >
+              Forgot current password?
+            </button>
           </div>
         </form>
       </div>

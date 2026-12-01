@@ -48,6 +48,12 @@ export default function Login() {
           <input name="password" type="password" placeholder="••••••••" value={form.password} onChange={handleChange} required />
         </label>
 
+        <div style={{ textAlign: 'right', marginTop: -4, marginBottom: 4 }}>
+          <Link to="/forgot-password" style={{ fontSize: 13 }}>
+            Forgot password?
+          </Link>
+        </div>
+
         <button type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Log in'}</button>
 
         <p className="auth-foot">No account yet? <Link to="/register">Register</Link></p>
