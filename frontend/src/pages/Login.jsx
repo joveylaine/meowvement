@@ -21,6 +21,10 @@ export default function Login() {
       login(res.data.token, res.data.user);
       navigate('/dashboard');
     } catch (err) {
+      if (err.response?.data?.needsVerification) {
+        navigate('/verify-otp', { state: { email: err.response.data.email || form.email } });
+        return;
+      }
       setError(err.response?.data?.message || 'Something went wrong');
     } finally {
       setLoading(false);

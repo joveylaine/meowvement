@@ -1,40 +1,64 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
-import { useDialog } from '../components/DialogProvider';
+import { validateMobileNumber } from '../utils/validatePhone';
 
 export default function Register() {
-  const { confirm, notify } = useDialog();
   const navigate = useNavigate();
   const [form, setForm] = useState({
     full_name: '', email: '', password: '', contact_number: '', address: '',
   });
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
+
+    const phoneCheck = validateMobileNumber(form.contact_number);
+    if (!phoneCheck.valid) {
+      setError(phoneCheck.message);
+      return;
+    }
+
+    setLoading(true);
     try {
-      await api.post('/auth/register', { ...form, agreed });
-      alert('Registered successfully! Please log in.');
-      navigate('/login');
+      const res = await api.post('/auth/register', { ...form, agreed });
+      navigate('/verify-otp', {
+        state: { email: res.data.email || form.email.trim(), fullName: form.full_name.trim() },
+      });
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong');
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="auth-page">
       <form className="auth-card" onSubmit={handleSubmit}>
-        <h2>Create an account</h2>
+        <img src="/logo.png" alt="Meowvement" className="auth-logo" />
+        <div className="auth-header">
+          <h2>Create an account</h2>
+          <p className="muted">Join Meowvement Cat Rescue &amp; Adoption</p>
+        </div>
+
         {error && <p className="error">{error}</p>}
+
         <input name="full_name" placeholder="Full name" value={form.full_name} onChange={handleChange} required />
-        <input name="email" type="email" placeholder="Email" value={form.email} onChange={handleChange} required />
+        <input name="email" type="email" placeholder="Email (for 6-digit verification)" value={form.email} onChange={handleChange} required />
         <input name="password" type="password" placeholder="Password (min 8 characters)" value={form.password} onChange={handleChange} required />
-        <input name="contact_number" placeholder="Contact number" value={form.contact_number} onChange={handleChange} />
+        <input
+          name="contact_number"
+          type="tel"
+          placeholder="Mobile number (e.g., 09171234567 or +14155550192)"
+          value={form.contact_number}
+          onChange={handleChange}
+          required
+        />
         <input name="address" placeholder="Address" value={form.address} onChange={handleChange} />
         <label className="checkbox">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
@@ -43,8 +67,10 @@ export default function Register() {
             <Link to="/terms" target="_blank">Terms and Conditions</Link>
           </span>
         </label>
-        <button type="submit" disabled={!agreed}>Register</button>
-        <p>Already have an account? <Link to="/login">Log in</Link></p>
+        <button type="submit" disabled={!agreed || loading}>
+          {loading ? 'Sending verification code...' : 'Register'}
+        </button>
+        <p className="auth-foot">Already have an account? <Link to="/login">Log in</Link></p>
       </form>
     </div>
   );

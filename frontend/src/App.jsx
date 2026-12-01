@@ -22,6 +22,8 @@ import ManageUsers from './pages/ManageUsers';
 import Profile from './pages/Profile';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import VerifyOtp from './pages/VerifyOtp';
+
 
 function ProtectedRoute({ children }) {
   const { user } = useAuth();
@@ -37,6 +39,7 @@ export default function App() {
   return (
     <Routes>
       {/* Public pages */}
+      <Route path="/verify-otp" element={<VerifyOtp />} />
       <Route path="/reset-password/:token" element={<ResetPassword />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/" element={<Landing />} />

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../components/DialogProvider';
+import { getSavedCatAvatar } from '../components/CatAvatar';
+import SuccessDialog from '../components/SuccessDialog';
 import EmptyState from '../components/EmptyState';
 
 const emptyForm = {
@@ -47,6 +49,7 @@ export default function ManageUsers() {
   const [error, setError] = useState('');
   const [listError, setListError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [successDialog, setSuccessDialog] = useState(null);
 
   const loadUsers = async () => {
     try {
@@ -130,14 +133,24 @@ export default function ManageUsers() {
     setError('');
     try {
       setSaving(true);
+      const roleLabel = form.role === 'admin' ? 'Shelter Admin' : 'Client';
       if (editingId) {
         await api.put(`/users/${editingId}`, form);
-        notify(`"${form.full_name}" updated.`);
+        setShowForm(false);
+        setSuccessDialog({
+          eyebrow: 'Account Settings',
+          title: 'User Account Updated',
+          message: `"${form.full_name}" has been updated (${roleLabel}).`,
+        });
       } else {
         await api.post('/users', form);
-        notify(`"${form.full_name}" account created.`);
+        setShowForm(false);
+        setSuccessDialog({
+          eyebrow: 'New Shelter Account',
+          title: 'User Account Created',
+          message: `A new ${roleLabel} account for "${form.full_name}" has been created.`,
+        });
       }
-      setShowForm(false);
       loadUsers();
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong');
@@ -156,7 +169,11 @@ export default function ManageUsers() {
     if (!ok) return;
     try {
       await api.delete(`/users/${u.id}`);
-      notify(`${u.full_name}'s account was deleted.`);
+      setSuccessDialog({
+        eyebrow: 'Account Removed',
+        title: 'User Account Deleted',
+        message: `${u.full_name}'s account has been permanently removed.`,
+      });
       loadUsers();
     } catch (err) {
       notify(err.response?.data?.message || 'Could not delete', 'error');
@@ -165,6 +182,13 @@ export default function ManageUsers() {
 
   return (
     <div>
+      <SuccessDialog
+        dialog={successDialog}
+        onClose={() => setSuccessDialog(null)}
+        avatarId={getSavedCatAvatar(me?.id)}
+        userName={me?.full_name || 'Admin'}
+      />
+
       <div className="page-header">
         <div>
           <span className="dash-eyebrow">Shelter Operations</span>

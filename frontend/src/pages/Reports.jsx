@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import api from '../api';
-import { useDialog } from '../components/DialogProvider';
+import { useAuth } from '../context/AuthContext';
+import { getSavedCatAvatar } from '../components/CatAvatar';
+import SuccessDialog from '../components/SuccessDialog';
 import EmptyState from '../components/EmptyState';
 
 const TYPES = [
@@ -18,13 +20,14 @@ const formatVal = (val) => (val === null || val === undefined || val === '' ? '-
 const statusBadgeClass = (s) => `badge status-${String(s || '').replace(/\s+/g, '-').toLowerCase()}`;
 
 export default function Reports() {
-  const { notify } = useDialog();
+  const { user } = useAuth();
   const [type, setType] = useState('cats');
   const [filters, setFilters] = useState(EMPTY);
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [successDialog, setSuccessDialog] = useState(null);
 
   const load = async (t = type, f = filters) => {
     if (f.from && f.to && f.from > f.to) {
@@ -71,7 +74,13 @@ export default function Reports() {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
-      notify(`Exported ${fileName}`);
+
+      const datasetLabel = TYPES.find((t) => t.key === type)?.label || 'Report';
+      setSuccessDialog({
+        eyebrow: 'CSV Download Ready',
+        title: `${datasetLabel} Exported`,
+        message: `Your file "${fileName}" has been downloaded to your device.`,
+      });
     } catch (err) {
       setError('Could not export the report. Check your filters and try again.');
     } finally {
@@ -81,6 +90,13 @@ export default function Reports() {
 
   return (
     <div>
+      <SuccessDialog
+        dialog={successDialog}
+        onClose={() => setSuccessDialog(null)}
+        avatarId={getSavedCatAvatar(user?.id)}
+        userName={user?.full_name || 'Admin'}
+      />
+
       <div className="page-header">
         <div>
           <span className="dash-eyebrow">Shelter Operations</span>
