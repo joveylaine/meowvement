@@ -151,9 +151,6 @@ export default function ReportStray() {
             Pin the location on the map or use your GPS so shelter staff can locate the cat quickly.
           </p>
         </div>
-        <button type="button" className="btn small secondary" onClick={handleCancel}>
-          &larr; Back to My Reports
-        </button>
       </div>
 
       <form className="cat-form" onSubmit={handleSubmit}>

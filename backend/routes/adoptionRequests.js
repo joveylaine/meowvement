@@ -101,6 +101,19 @@ router.post('/', verifyToken, async (req, res) => {
       return res.status(409).json({ message: 'This cat is no longer available for adoption' });
     }
 
+    const [existingReq] = await conn.query(
+      `SELECT id, status FROM adoption_requests
+       WHERE user_id = ? AND cat_id = ? AND status IN ('Pending', 'Approved')
+       LIMIT 1`,
+      [req.user.id, cat.id]
+    );
+    if (existingReq.length > 0) {
+      await conn.rollback();
+      return res.status(409).json({
+        message: `You already have a ${existingReq[0].status.toLowerCase()} adoption request for ${cat.name}.`,
+      });
+    }
+
     const [result] = await conn.query(
       `INSERT INTO adoption_requests
          (cat_id, user_id, home_type, pet_experience, reason, contact_number, agreed_adoption_at)

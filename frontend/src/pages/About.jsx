@@ -1,6 +1,9 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 export default function About() {
+  const [imgError, setImgError] = useState(false);
+
   return (
     <div className="terms-page">
       <div className="terms-card">
@@ -35,7 +38,17 @@ export default function About() {
 
         <h2>Developer Profile</h2>
         <div className="dev-profile-box">
-          <div className="dev-avatar">JD</div>
+          {imgError ? (
+            <div className="dev-avatar">JD</div>
+          ) : (
+            <img
+              src="/developer.jpg"
+              alt="Joveylaine P. De Guzman"
+              className="dev-avatar"
+              style={{ objectFit: 'cover' }}
+              onError={() => setImgError(true)}
+            />
+          )}
           <div className="dev-info">
             <h3>Joveylaine P. De Guzman</h3>
             <p className="dev-role">Full-Stack Web Developer</p>

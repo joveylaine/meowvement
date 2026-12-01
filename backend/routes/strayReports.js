@@ -5,6 +5,7 @@ const fs = require('fs');
 const db = require('../db');
 const { verifyToken, requireAdmin } = require('../middleware/auth');
 const logActivity = require('../utils/logActivity');
+const { checkDuplicateStrayReport } = require('../utils/duplicateCheck');
 
 const router = express.Router();
 
@@ -114,12 +115,28 @@ router.post('/', verifyToken, handleUpload, async (req, res) => {
   }
 
   try {
+    const dupCheck = await checkDuplicateStrayReport(db, {
+      file: req.file,
+      location: b.location,
+      forceSubmit: b.force_submit === 'true',
+    });
+
+    if (dupCheck.blocked) {
+      removePhoto(req.file?.filename);
+      return res.status(dupCheck.status).json(dupCheck);
+    }
+
     const [result] = await db.query(
-      `INSERT INTO stray_reports (user_id, location, description, photo, date_seen, looks_owned)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO stray_reports (user_id, location, description, photo, photo_hash, date_seen, looks_owned)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
-        req.user.id, b.location.trim(), b.description || null,
-        req.file ? req.file.filename : null, b.date_seen || null, b.looks_owned || 'not_sure',
+        req.user.id,
+        b.location.trim(),
+        b.description || null,
+        req.file ? req.file.filename : null,
+        dupCheck.photoHash,
+        b.date_seen || null,
+        b.looks_owned || 'not_sure',
       ]
     );
     await logActivity(req, req.user.id, 'Reported stray', 'Stray Reports',
@@ -161,10 +178,37 @@ router.put('/:id', verifyToken, handleUpload, async (req, res) => {
       return res.status(400).json({ message: 'Please upload a photo for this report' });
     }
 
-    const photo = req.file ? req.file.filename : report.photo;
+    let photo = report.photo;
+    let photoHash = report.photo_hash;
+
+    if (req.file) {
+      const dupCheck = await checkDuplicateStrayReport(db, {
+        file: req.file,
+        location: b.location,
+        excludeReportId: report.id,
+        forceSubmit: true,
+      });
+
+      if (dupCheck.blocked) {
+        removePhoto(req.file?.filename);
+        return res.status(dupCheck.status).json(dupCheck);
+      }
+
+      photo = req.file.filename;
+      photoHash = dupCheck.photoHash;
+    }
+
     await db.query(
-      `UPDATE stray_reports SET location=?, description=?, photo=?, date_seen=?, looks_owned=? WHERE id=?`,
-      [b.location.trim(), b.description || null, photo, b.date_seen || null, b.looks_owned || 'not_sure', req.params.id]
+      `UPDATE stray_reports SET location=?, description=?, photo=?, photo_hash=?, date_seen=?, looks_owned=? WHERE id=?`,
+      [
+        b.location.trim(),
+        b.description || null,
+        photo,
+        photoHash,
+        b.date_seen || null,
+        b.looks_owned || 'not_sure',
+        req.params.id,
+      ]
     );
     if (req.file) removePhoto(report.photo);
 

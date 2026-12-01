@@ -5,6 +5,7 @@ const fs = require('fs');
 const db = require('../db');
 const { verifyToken, requireAdmin } = require('../middleware/auth');
 const logActivity = require('../utils/logActivity');
+const { computeFileHash, checkDuplicateCatListing } = require('../utils/duplicateCheck');
 
 const router = express.Router();
 
@@ -147,21 +148,45 @@ router.post('/', verifyToken, requireAdmin, handleUpload, async (req, res) => {
     return res.status(400).json({ message: 'A photo is required' });
   }
 
+  const reportId = b.report_id ? Number(b.report_id) : null;
+
   try {
+    const dupCheck = await checkDuplicateCatListing(db, {
+      file: { path: path.join(uploadDir, photoFilename) },
+      reportId,
+    });
+
+    if (dupCheck.blocked) {
+      removePhoto(photoFilename);
+      return res.status(dupCheck.status).json({ message: dupCheck.message });
+    }
+
     const [result] = await db.query(
-      `INSERT INTO cats (name, breed_id, gender, age, color, description, photo, vaccinated, neutered, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO cats (name, breed_id, gender, age, color, description, photo, photo_hash, report_id, vaccinated, neutered, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        b.name.trim(), b.breed_id || null, b.gender, b.age || null, b.color || null,
-        b.description || null, photoFilename,
-        b.vaccinated === '1' ? 1 : 0, b.neutered === '1' ? 1 : 0, b.status,
+        b.name.trim(),
+        b.breed_id || null,
+        b.gender,
+        b.age || null,
+        b.color || null,
+        b.description || null,
+        photoFilename,
+        dupCheck.photoHash,
+        reportId,
+        b.vaccinated === '1' ? 1 : 0,
+        b.neutered === '1' ? 1 : 0,
+        b.status,
       ]
     );
     await logActivity(req, req.user.id, 'Added cat', 'Cats', `Added cat "${b.name.trim()}" (ID ${result.insertId})`);
     res.status(201).json({ message: 'Cat added', id: result.insertId });
   } catch (err) {
-    console.error(err);
     removePhoto(photoFilename);
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: 'This rescue report has already been listed as a cat.' });
+    }
+    console.error(err);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -188,14 +213,44 @@ router.put('/:id', verifyToken, requireAdmin, handleUpload, async (req, res) => 
       return res.status(400).json({ message: 'Please upload a photo for this cat' });
     }
 
-    const photo = req.file ? req.file.filename : cat.photo;
+    let photo = cat.photo;
+    let photoHash = cat.photo_hash;
+
+    if (req.file) {
+      photoHash = computeFileHash(req.file);
+      if (photoHash) {
+        const [dupPhotos] = await db.query(
+          `SELECT id, name FROM cats
+           WHERE photo_hash = ? AND id != ? AND status IN ('Available', 'Pending', 'Rescued', 'In Shelter')
+           LIMIT 1`,
+          [photoHash, req.params.id]
+        );
+        if (dupPhotos.length > 0) {
+          removePhoto(req.file.filename);
+          return res.status(409).json({
+            message: `A cat with this exact photo ("${dupPhotos[0].name}") is already listed.`,
+          });
+        }
+      }
+      photo = req.file.filename;
+    }
+
     await db.query(
       `UPDATE cats SET name=?, breed_id=?, gender=?, age=?, color=?, description=?,
-         photo=?, vaccinated=?, neutered=?, status=? WHERE id=?`,
+         photo=?, photo_hash=?, vaccinated=?, neutered=?, status=? WHERE id=?`,
       [
-        b.name.trim(), b.breed_id || null, b.gender, b.age || null, b.color || null,
-        b.description || null, photo,
-        b.vaccinated === '1' ? 1 : 0, b.neutered === '1' ? 1 : 0, b.status, req.params.id,
+        b.name.trim(),
+        b.breed_id || null,
+        b.gender,
+        b.age || null,
+        b.color || null,
+        b.description || null,
+        photo,
+        photoHash,
+        b.vaccinated === '1' ? 1 : 0,
+        b.neutered === '1' ? 1 : 0,
+        b.status,
+        req.params.id,
       ]
     );
     if (req.file) removePhoto(cat.photo);
