@@ -11,7 +11,7 @@ function validateMobileNumber(raw) {
   if (!isInternational && !isLocalPH) {
     return {
       valid: false,
-      message: 'Enter a valid mobile number (e.g., 09171234567 or international +14155550192)',
+      message: 'Enter a valid mobile number (e.g., 09XXXXXXXXX or +XXXXXXXXXXX)',
     };
   }
 

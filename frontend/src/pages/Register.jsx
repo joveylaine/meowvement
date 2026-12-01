@@ -54,7 +54,7 @@ export default function Register() {
         <input
           name="contact_number"
           type="tel"
-          placeholder="Mobile number (e.g., 09171234567 or +14155550192)"
+          placeholder="Mobile number (e.g., 09XXXXXXXXX or +XXXXXXXXXXX)"
           value={form.contact_number}
           onChange={handleChange}
           required
