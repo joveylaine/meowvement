@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import api from '../api';
+import api, { UPLOADS_URL } from '../api';
 
 const HOME_TYPES = [
   'House - owned',
@@ -36,12 +36,8 @@ function resolvePhotoUrl(cat) {
   if (raw.startsWith('http://') || raw.startsWith('https://') || raw.startsWith('data:')) {
     return raw;
   }
-  const apiBase = import.meta.env.VITE_API_URL || api.defaults?.baseURL || '';
-  const serverOrigin = apiBase.startsWith('http')
-    ? apiBase.replace(/\/api\/?$/, '').replace(/\/$/, '')
-    : 'http://localhost:5000';
   const cleanFile = raw.replace(/^\/?(uploads\/)?/, '');
-  return `${serverOrigin}/uploads/${cleanFile}`;
+  return `${UPLOADS_URL}${cleanFile}`;
 }
 
 export default function AdoptCat() {
