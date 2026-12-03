@@ -244,10 +244,8 @@ export default function DashboardBannerGame({ userId }) {
       ctx.strokeStyle = '#9C8767';
       ctx.fillStyle = '#DFC9A4';
       ctx.lineWidth = 1.1;
-      // Horizontal rails
       ctx.fillRect(x, groundY - 12, 46, 2.5);
       ctx.fillRect(x, groundY - 6, 46, 2.5);
-      // Vertical pickets
       for (let i = 0; i <= 4; i++) {
         const px = x + i * 10.5;
         ctx.fillRect(px, groundY - 16, 4, 16);
@@ -255,7 +253,6 @@ export default function DashboardBannerGame({ userId }) {
       }
     };
 
-    // Storybook lollipop tree matching Meowvement's original banner illustration
     const drawTree = (x, groundY) => {
       ctx.fillStyle = '#A3B68A';
       ctx.strokeStyle = '#3B322C';
@@ -265,7 +262,6 @@ export default function DashboardBannerGame({ userId }) {
       ctx.fill();
       ctx.stroke();
 
-      // Trunk extending into canopy with tiny branch
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x, groundY);
@@ -275,7 +271,6 @@ export default function DashboardBannerGame({ userId }) {
       ctx.stroke();
     };
 
-    // Cozy flat-line storybook house matching Meowvement's warm palette
     const drawHouse = (x, groundY) => {
       const w = 56;
       const h = 35;
@@ -565,6 +560,9 @@ export default function DashboardBannerGame({ userId }) {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, w, groundY);
 
+      // Soften sky & background scenery during gameplay so the cat & obstacles stand out
+      ctx.save();
+      ctx.globalAlpha = mode === 'idle' ? 1 : 0.6;
       drawSun(w);
 
       if (s.clouds) {
@@ -577,6 +575,7 @@ export default function DashboardBannerGame({ userId }) {
       }
 
       drawHills(w, groundY, s.hillOffset);
+      ctx.restore();
 
       ctx.fillStyle = '#A9BE8C';
       ctx.fillRect(0, groundY, w, 4);
@@ -722,7 +721,9 @@ export default function DashboardBannerGame({ userId }) {
           s.popups = s.popups.filter((p) => p.alpha > 0);
         }
 
-        // Wide neighborhood loop (1 house every 920px so it never feels crowded or repeated)
+        // Reduced-opacity background props so foreground cat & obstacles stay crisp
+        ctx.save();
+        ctx.globalAlpha = 0.38;
         const propSpan = 920;
         const propStart = -((s.sceneryOffset % propSpan) + propSpan);
         for (let px = propStart; px <= w + propSpan; px += propSpan) {
@@ -734,6 +735,7 @@ export default function DashboardBannerGame({ userId }) {
           drawBush(px + 650, groundY, 0.9);
           drawTree(px + 720, groundY);
         }
+        ctx.restore();
 
         ctx.fillStyle = '#BBA987';
         for (let gx = -s.groundOffset; gx < w; gx += 44) {
@@ -741,6 +743,7 @@ export default function DashboardBannerGame({ userId }) {
           ctx.fillRect(gx + 28, groundY + 15, 5, 2);
         }
 
+        // Full-opacity foreground gameplay elements
         s.treats.forEach((t) => drawTreat(t, timeSec));
         s.obstacles.forEach((obs) => drawObstacle(obs, groundY));
         drawCat(68, groundY, s.catY, s.runFrame, !s.isGrounded);
