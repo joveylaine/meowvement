@@ -235,7 +235,10 @@ export default function MyRequests() {
                 top: 0 !important;
                 width: 100% !important;
                 max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
                 margin: 0 !important;
+                border-radius: 0 !important;
                 box-shadow: none !important;
               }
               .no-print-cert { display: none !important; }
@@ -246,185 +249,247 @@ export default function MyRequests() {
             onClick={(e) => e.stopPropagation()}
             style={{
               width: '100%',
-              maxWidth: 660,
-              background: '#fff',
-              borderRadius: 16,
+              maxWidth: 480,
+              maxHeight: '86vh',
+              display: 'flex',
+              flexDirection: 'column',
+              background: '#FCF9F2',
+              borderRadius: 18,
+              border: '1px solid #E5DEC9',
               overflow: 'hidden',
-              boxShadow: '0 24px 60px rgba(0,0,0,0.28)',
+              boxShadow: '0 24px 60px rgba(24, 18, 14, 0.34)',
             }}
           >
-            <div
-              id="adoption-certificate-sheet"
-              style={{
-                background: 'linear-gradient(180deg, #fffdf8 0%, #fdf6e9 100%)',
-                padding: '28px 28px 24px',
-                border: '8px double #c89b3c',
-                margin: 14,
-                borderRadius: 10,
-                textAlign: 'center',
-                color: '#2c221e',
-                position: 'relative',
-              }}
-            >
+            {/* Scrollable Certificate Content */}
+            <div style={{ overflowY: 'auto', padding: 12 }}>
               <div
+                id="adoption-certificate-sheet"
                 style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: 2.5,
-                  textTransform: 'uppercase',
-                  color: '#9a6b21',
+                  background: '#FFFDF9',
+                  border: '1.5px solid #DEC99B',
+                  borderRadius: 12,
+                  overflow: 'hidden',
+                  textAlign: 'center',
+                  color: '#231E1B',
                 }}
               >
-                Meowvement Cat Rescue &amp; Shelter
-              </div>
-
-              <h2
-                style={{
-                  margin: '6px 0 4px',
-                  fontSize: 26,
-                  fontFamily: 'Georgia, serif',
-                  color: '#3b2416',
-                }}
-              >
-                Certificate of Official Adoption
-              </h2>
-
-              <p style={{ margin: '0 0 18px', fontSize: 12.5, color: '#6e5a4f' }}>
-                Certificate No. <strong>MV-{new Date(certReq.created_at).getFullYear()}-{String(certReq.id).padStart(4, '0')}</strong>
-              </p>
-
-              {certReq.cat_photo && (
-                <img
-                  src={getPhotoUrl(certReq.cat_photo)}
-                  alt={certReq.cat_name}
-                  style={{
-                    width: 108,
-                    height: 108,
-                    borderRadius: '50%',
-                    objectFit: 'cover',
-                    border: '4px solid #c89b3c',
-                    boxShadow: '0 6px 18px rgba(0,0,0,0.12)',
-                    marginBottom: 14,
-                  }}
-                />
-              )}
-
-              <p style={{ margin: '4px 0', fontSize: 13.5, color: '#5c493e' }}>
-                This document proudly certifies that
-              </p>
-
-              <div
-                style={{
-                  fontSize: 21,
-                  fontWeight: 700,
-                  color: '#2c221e',
-                  borderBottom: '1px solid #d9c39e',
-                  display: 'inline-block',
-                  padding: '2px 24px 4px',
-                  margin: '4px 0 10px',
-                  textTransform: 'capitalize',
-                }}
-              >
-                {getAdopterName(certReq)}
-              </div>
-
-              <p style={{ margin: '4px 0', fontSize: 13.5, color: '#5c493e' }}>
-                has officially welcomed into a loving forever home
-              </p>
-
-              <div
-                style={{
-                  fontSize: 28,
-                  fontWeight: 800,
-                  fontFamily: 'Georgia, serif',
-                  color: '#b45309',
-                  margin: '4px 0 14px',
-                  textTransform: 'capitalize',
-                }}
-              >
-                {certReq.cat_name}
-              </div>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, 1fr)',
-                  gap: 10,
-                  background: 'rgba(255,255,255,0.75)',
-                  border: '1px solid #ead8b8',
-                  borderRadius: 8,
-                  padding: '10px 12px',
-                  marginBottom: 18,
-                  fontSize: 12,
-                }}
-              >
-                <div>
-                  <div style={{ color: '#8a7366', fontSize: 11 }}>Date Approved</div>
-                  <strong>
-                    {new Date(certReq.updated_at || certReq.created_at).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </strong>
-                </div>
-                <div>
-                  <div style={{ color: '#8a7366', fontSize: 11 }}>Home Environment</div>
-                  <strong>{certReq.home_type}</strong>
-                </div>
-                <div>
-                  <div style={{ color: '#8a7366', fontSize: 11 }}>Shelter Status</div>
-                  <strong style={{ color: '#15803d' }}>Verified &amp; Approved</strong>
-                </div>
-              </div>
-
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-end',
-                  paddingTop: 8,
-                  fontSize: 11.5,
-                  color: '#6e5a4f',
-                }}
-              >
-                <div style={{ textAlign: 'left' }}>
-                  <div style={{ borderTop: '1px solid #8a7366', paddingTop: 4, minWidth: 150 }}>
-                    Meowvement Shelter Admin
-                  </div>
-                  <span style={{ fontSize: 10.5 }}>Authorized Adoption Coordinator</span>
-                </div>
-
+                {/* Brand Header Banner */}
                 <div
                   style={{
-                    border: '2px solid #15803d',
-                    color: '#15803d',
-                    borderRadius: 999,
-                    padding: '4px 12px',
-                    fontWeight: 700,
-                    fontSize: 11,
-                    letterSpacing: 1,
-                    textTransform: 'uppercase',
+                    background: '#231E1B',
+                    color: '#FFFDF9',
+                    padding: '14px 16px 15px',
+                    borderBottom: '3px solid #E6A83A',
+                    position: 'relative',
                   }}
                 >
-                  &#10003; Official Seal
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      letterSpacing: 1.8,
+                      textTransform: 'uppercase',
+                      color: '#E6A83A',
+                      marginBottom: 4,
+                    }}
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M12 13.5c-2.8 0-5.5 1.8-5.5 4.2 0 1.5 1.3 2.3 2.8 2.3 1 0 1.8-.4 2.7-.4s1.7.4 2.7.4c1.5 0 2.8-.8 2.8-2.3 0-2.4-2.7-4.2-5.5-4.2zm-5.2-2.2c1.1 0 2-1.1 2-2.5S7.9 6.3 6.8 6.3s-2 1.1-2 2.5.9 2.5 2 2.5zm10.4 0c1.1 0 2-1.1 2-2.5s-.9-2.5-2-2.5-2 1.1-2 2.5.9 2.5 2 2.5zM9.6 8.3c1 0 1.8-1 1.8-2.2S10.6 3.9 9.6 3.9s-1.8 1-1.8 2.2.8 2.2 1.8 2.2zm4.8 0c1 0 1.8-1 1.8-2.2s-.8-2.2-1.8-2.2-1.8 1-1.8 2.2.8 2.2 1.8 2.2z" />
+                    </svg>
+                    <span>Meowvement Rescue &amp; Adoption</span>
+                  </div>
+
+                  <h2
+                    style={{
+                      margin: 0,
+                      fontSize: 'clamp(17px, 4.4vw, 21px)',
+                      fontWeight: 700,
+                      letterSpacing: 0.2,
+                      color: '#FFFDF9',
+                    }}
+                  >
+                    Official Adoption Certificate
+                  </h2>
+
+                  <div
+                    style={{
+                      display: 'inline-block',
+                      marginTop: 6,
+                      padding: '2px 10px',
+                      borderRadius: 999,
+                      background: 'rgba(230, 168, 58, 0.16)',
+                      border: '1px solid rgba(230, 168, 58, 0.4)',
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      color: '#F6D388',
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    No. MV-{new Date(certReq.created_at).getFullYear()}-{String(certReq.id).padStart(4, '0')}
+                  </div>
+                </div>
+
+                {/* Certificate Body */}
+                <div style={{ padding: '16px 16px 14px' }}>
+                  {certReq.cat_photo && (
+                    <div style={{ position: 'relative', display: 'inline-block', marginBottom: 10 }}>
+                      <img
+                        src={getPhotoUrl(certReq.cat_photo)}
+                        alt={certReq.cat_name}
+                        style={{
+                          width: 74,
+                          height: 74,
+                          borderRadius: '50%',
+                          objectFit: 'cover',
+                          border: '3px solid #E6A83A',
+                          boxShadow: '0 4px 14px rgba(35, 30, 27, 0.14)',
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  <p style={{ margin: '0 0 3px', fontSize: 12, color: '#6E645C' }}>
+                    This certifies that
+                  </p>
+
+                  <div
+                    style={{
+                      fontSize: 'clamp(17px, 4.3vw, 20px)',
+                      fontWeight: 700,
+                      color: '#231E1B',
+                      borderBottom: '1.5px solid #E5DEC9',
+                      display: 'inline-block',
+                      padding: '0 18px 3px',
+                      marginBottom: 8,
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {getAdopterName(certReq)}
+                  </div>
+
+                  <p style={{ margin: '0 0 2px', fontSize: 12, color: '#6E645C' }}>
+                    has officially welcomed into a loving home
+                  </p>
+
+                  <div
+                    style={{
+                      fontSize: 'clamp(22px, 5.5vw, 26px)',
+                      fontWeight: 800,
+                      color: '#B86B11',
+                      marginBottom: 14,
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {certReq.cat_name}
+                  </div>
+
+                  {/* Compact Details Bar */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gap: 6,
+                      background: '#F6F0E3',
+                      border: '1px solid #E7DEC8',
+                      borderRadius: 10,
+                      padding: '9px 6px',
+                      marginBottom: 14,
+                      fontSize: 11,
+                    }}
+                  >
+                    <div>
+                      <div style={{ color: '#7C7269', fontSize: 10, marginBottom: 2 }}>Approved</div>
+                      <strong style={{ color: '#231E1B' }}>
+                        {new Date(certReq.updated_at || certReq.created_at).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </strong>
+                    </div>
+                    <div style={{ borderLeft: '1px solid #E2D7C0', borderRight: '1px solid #E2D7C0', padding: '0 4px' }}>
+                      <div style={{ color: '#7C7269', fontSize: 10, marginBottom: 2 }}>Home Type</div>
+                      <strong style={{ color: '#231E1B' }}>{certReq.home_type}</strong>
+                    </div>
+                    <div>
+                      <div style={{ color: '#7C7269', fontSize: 10, marginBottom: 2 }}>Status</div>
+                      <strong style={{ color: '#15803D' }}>Verified</strong>
+                    </div>
+                  </div>
+
+                  {/* Signature & Official Seal */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      paddingTop: 4,
+                      fontSize: 10.5,
+                      color: '#6E645C',
+                    }}
+                  >
+                    <div style={{ textAlign: 'left' }}>
+                      <div
+                        style={{
+                          fontWeight: 700,
+                          color: '#231E1B',
+                          borderTop: '1px solid #B8AD9E',
+                          paddingTop: 4,
+                          minWidth: 132,
+                        }}
+                      >
+                        Meowvement Shelter
+                      </div>
+                      <span style={{ fontSize: 10 }}>Adoption Coordinator</span>
+                    </div>
+
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 5,
+                        background: '#ECFDF5',
+                        border: '1.5px solid #16A34A',
+                        color: '#15803D',
+                        borderRadius: 999,
+                        padding: '4px 10px',
+                        fontWeight: 700,
+                        fontSize: 10,
+                        letterSpacing: 0.8,
+                        textTransform: 'uppercase',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                      </svg>
+                      <span>Official Seal</span>
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
 
+            {/* Footer Actions */}
             <div
               className="no-print-cert"
               style={{
                 display: 'flex',
                 justifyContent: 'flex-end',
-                gap: 10,
-                padding: '0 16px 16px',
+                gap: 8,
+                padding: '10px 14px 12px',
+                background: '#F5EFE3',
+                borderTop: '1px solid #E5DEC9',
               }}
             >
-              <button type="button" className="btn secondary" onClick={() => setCertReq(null)}>
+              <button type="button" className="btn small secondary" onClick={() => setCertReq(null)}>
                 Close
               </button>
-              <button type="button" className="btn" onClick={() => window.print()}>
+              <button type="button" className="btn small" onClick={() => window.print()}>
                 Print / Save as PDF
               </button>
             </div>
