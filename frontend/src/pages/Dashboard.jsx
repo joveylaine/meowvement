@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
-import CatHouseBanner from '../components/CatHouseBanner';
+import DashboardBannerGame from '../components/DashboardBannerGame';
 import { splitLocation } from '../components/LocationPicker';
 
 const badgeClass = (s) => `badge status-${s.replace(/\s+/g, '-').toLowerCase()}`;
@@ -85,7 +85,7 @@ export default function Dashboard() {
 
   return (
     <div className="dash-wrap">
-      {!isAdmin && <CatHouseBanner />}
+      {!isAdmin && <DashboardBannerGame userId={user?.id} />}
 
       <div className="dash-header">
         <div>
