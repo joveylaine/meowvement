@@ -88,6 +88,43 @@ export default function DashboardBannerGame({ userId }) {
     }
   }, []);
 
+  // Full-screen touch/click jump while actively playing (for phones & iPads)
+  useEffect(() => {
+    if (mode !== 'playing') return undefined;
+
+    const prevUserSelect = document.body.style.userSelect;
+    const prevWebkitUserSelect = document.body.style.webkitUserSelect;
+    const prevTouchAction = document.body.style.touchAction;
+
+    document.body.style.userSelect = 'none';
+    document.body.style.webkitUserSelect = 'none';
+    document.body.style.touchAction = 'manipulation';
+
+    const onGlobalPointerDown = (e) => {
+      if (e.target instanceof Element && e.target.closest('button, a, input, select, textarea, [role="button"]')) {
+        return;
+      }
+      triggerJump();
+    };
+
+    const onGlobalPointerUp = () => {
+      cutJumpShort();
+    };
+
+    window.addEventListener('pointerdown', onGlobalPointerDown);
+    window.addEventListener('pointerup', onGlobalPointerUp);
+    window.addEventListener('pointercancel', onGlobalPointerUp);
+
+    return () => {
+      document.body.style.userSelect = prevUserSelect;
+      document.body.style.webkitUserSelect = prevWebkitUserSelect;
+      document.body.style.touchAction = prevTouchAction;
+      window.removeEventListener('pointerdown', onGlobalPointerDown);
+      window.removeEventListener('pointerup', onGlobalPointerUp);
+      window.removeEventListener('pointercancel', onGlobalPointerUp);
+    };
+  }, [mode, triggerJump, cutJumpShort]);
+
   // Keyboard support (active only during gameplay / gameover)
   useEffect(() => {
     if (mode === 'idle') return undefined;
@@ -234,19 +271,16 @@ export default function DashboardBannerGame({ userId }) {
     const drawHouse = (x, groundY, alpha = 1) => {
       ctx.save();
       ctx.globalAlpha = alpha;
-      // House walls
       ctx.fillStyle = '#FFFDF9';
       ctx.strokeStyle = '#3B322C';
       ctx.lineWidth = 1.5;
       ctx.fillRect(x, groundY - 38, 46, 38);
       ctx.strokeRect(x, groundY - 38, 46, 38);
 
-      // Chimney
       ctx.fillStyle = '#C97B53';
       ctx.fillRect(x + 31, groundY - 54, 7, 14);
       ctx.strokeRect(x + 31, groundY - 54, 7, 14);
 
-      // Roof
       ctx.fillStyle = '#3B322C';
       ctx.beginPath();
       ctx.moveTo(x - 5, groundY - 38);
@@ -255,12 +289,10 @@ export default function DashboardBannerGame({ userId }) {
       ctx.closePath();
       ctx.fill();
 
-      // Cozy window
       ctx.fillStyle = '#FBE3A1';
       ctx.fillRect(x + 8, groundY - 28, 10, 10);
       ctx.strokeRect(x + 8, groundY - 28, 10, 10);
 
-      // Door
       ctx.fillStyle = '#E6A83A';
       ctx.fillRect(x + 24, groundY - 21, 13, 21);
       ctx.strokeRect(x + 24, groundY - 21, 13, 21);
@@ -282,7 +314,6 @@ export default function DashboardBannerGame({ userId }) {
     };
 
     const drawCat = (x, groundY, jumpHeight, legPhase, isJumping) => {
-      // Ground shadow under cat
       const shadowRadius = Math.max(6, 15 - jumpHeight * 0.11);
       ctx.fillStyle = 'rgba(59, 50, 44, 0.16)';
       ctx.beginPath();
@@ -402,16 +433,13 @@ export default function DashboardBannerGame({ userId }) {
         ctx.lineWidth = 1.5;
         ctx.fillRect(obs.x, groundY - obs.h, obs.w, obs.h);
         ctx.strokeRect(obs.x, groundY - obs.h, obs.w, obs.h);
-        // Box top flap shadow & tape
         ctx.fillStyle = '#B87D3E';
         ctx.fillRect(obs.x + 1, groundY - obs.h + 1, obs.w - 2, 4);
         ctx.fillStyle = '#F3D5A5';
         ctx.fillRect(obs.x + obs.w * 0.36, groundY - obs.h, obs.w * 0.28, 8);
       } else if (obs.type === 'cone') {
-        // Cone base
         ctx.fillStyle = '#9A3412';
         ctx.fillRect(obs.x - 1, groundY - 3, obs.w + 2, 3);
-        // Cone body
         ctx.fillStyle = '#F97316';
         ctx.strokeStyle = '#7C2D12';
         ctx.lineWidth = 1.4;
@@ -422,11 +450,9 @@ export default function DashboardBannerGame({ userId }) {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // White reflective band
         ctx.fillStyle = '#FFFDF9';
         ctx.fillRect(obs.x + obs.w * 0.27, groundY - obs.h * 0.56, obs.w * 0.46, 5);
       } else {
-        // Water puddle with shimmer
         ctx.fillStyle = '#60A5FA';
         ctx.strokeStyle = '#2563EB';
         ctx.lineWidth = 1.3;
@@ -449,13 +475,11 @@ export default function DashboardBannerGame({ userId }) {
       ctx.save();
       ctx.translate(t.x, t.y + bob);
 
-      // Soft golden halo
       ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
       ctx.beginPath();
       ctx.arc(0, 0, 13, 0, Math.PI * 2);
       ctx.fill();
 
-      // Golden fish body
       ctx.fillStyle = '#F59E0B';
       ctx.strokeStyle = '#92400E';
       ctx.lineWidth = 1.2;
@@ -464,7 +488,6 @@ export default function DashboardBannerGame({ userId }) {
       ctx.fill();
       ctx.stroke();
 
-      // Tail fin
       ctx.beginPath();
       ctx.moveTo(-8, 0);
       ctx.lineTo(-14, -4.5);
@@ -473,7 +496,6 @@ export default function DashboardBannerGame({ userId }) {
       ctx.fill();
       ctx.stroke();
 
-      // Fish eye
       ctx.fillStyle = '#FFFDF9';
       ctx.beginPath();
       ctx.arc(4.5, -1, 1.3, 0, Math.PI * 2);
@@ -492,7 +514,6 @@ export default function DashboardBannerGame({ userId }) {
       const groundY = h - 22;
       const s = simRef.current;
 
-      // Lazy-initialize clouds across full width so they drift smoothly and wrap
       if (!s.clouds && w > 0) {
         s.clouds = [
           { x: w * 0.14, y: 24, scale: 0.92, speed: 15 },
@@ -502,7 +523,6 @@ export default function DashboardBannerGame({ userId }) {
         ];
       }
 
-      // Warm sunlit sky gradient
       const grad = ctx.createLinearGradient(0, 0, 0, groundY);
       grad.addColorStop(0, '#F9F2E2');
       grad.addColorStop(1, '#F1E4CA');
@@ -511,7 +531,6 @@ export default function DashboardBannerGame({ userId }) {
 
       drawSun(w);
 
-      // Update & draw moving clouds in all modes
       if (s.clouds) {
         const speedMult = mode === 'playing' ? 1.65 : 1;
         s.clouds.forEach((c) => {
@@ -521,10 +540,8 @@ export default function DashboardBannerGame({ userId }) {
         });
       }
 
-      // Rolling background hills
       drawHills(w, groundY, s.hillOffset);
 
-      // Layered grass-verge + warm sidewalk path
       ctx.fillStyle = '#A9BE8C';
       ctx.fillRect(0, groundY, w, 4);
 
@@ -539,7 +556,6 @@ export default function DashboardBannerGame({ userId }) {
       ctx.stroke();
 
       if (mode === 'idle') {
-        // Cozy Meowvement neighborhood scene
         drawBush(w * 0.28, groundY, 0.85, 0.9);
         drawTree(w * 0.35, groundY, 1);
         drawHouse(w * 0.52, groundY, 1);
@@ -549,7 +565,6 @@ export default function DashboardBannerGame({ userId }) {
         drawFlower(w * 0.45, groundY, '#E07A5F');
         drawFlower(w * 0.78, groundY, '#E6A83A');
 
-        // Subtle sidewalk stones
         ctx.fillStyle = '#C7B695';
         for (let gx = 16; gx < w; gx += 46) {
           ctx.fillRect(gx, groundY + 10, 8, 2);
@@ -565,19 +580,16 @@ export default function DashboardBannerGame({ userId }) {
           const displayScore = Math.floor(s.score);
           setScore(displayScore);
 
-          // Parallax background scroll
           s.hillOffset += s.speed * 0.14 * dt;
           s.sceneryOffset += s.speed * 0.38 * dt;
           s.groundOffset = (s.groundOffset + s.speed * dt) % 44;
 
-          // Check 100-point tip milestone
           const milestone = Math.floor(displayScore / 100);
           if (milestone > s.lastTipMilestone && milestone > 0) {
             s.lastTipMilestone = milestone;
             setActiveTip(CARE_TIPS[(milestone - 1) % CARE_TIPS.length]);
           }
 
-          // Cat jump physics
           if (!s.isGrounded) {
             s.catVy -= 1280 * dt;
             s.catY += s.catVy * dt;
@@ -590,7 +602,6 @@ export default function DashboardBannerGame({ userId }) {
             s.runFrame += dt * (s.speed / 22);
           }
 
-          // Spawn obstacles
           s.nextObstacleIn -= dt;
           if (s.nextObstacleIn <= 0) {
             const roll = Math.random();
@@ -605,7 +616,6 @@ export default function DashboardBannerGame({ userId }) {
             s.nextObstacleIn = minGap + Math.random() * 0.55;
           }
 
-          // Spawn floating fish treats
           s.nextTreatIn -= dt;
           if (s.nextTreatIn <= 0) {
             s.treats.push({
@@ -615,7 +625,6 @@ export default function DashboardBannerGame({ userId }) {
             s.nextTreatIn = 1.8 + Math.random() * 1.4;
           }
 
-          // Collision detection
           const catX = 68;
           const catBottom = groundY - s.catY;
           const catBox = {
@@ -656,7 +665,6 @@ export default function DashboardBannerGame({ userId }) {
             }
           }
 
-          // Treat collection
           s.treats.forEach((t) => {
             t.x -= s.speed * dt;
           });
@@ -671,7 +679,6 @@ export default function DashboardBannerGame({ userId }) {
             return t.x > -20;
           });
 
-          // Floating +15 popups
           s.popups.forEach((p) => {
             p.y -= 28 * dt;
             p.alpha -= 1.5 * dt;
@@ -679,7 +686,6 @@ export default function DashboardBannerGame({ userId }) {
           s.popups = s.popups.filter((p) => p.alpha > 0);
         }
 
-        // Soft parallax neighborhood props behind gameplay
         const propSpan = 340;
         const propStart = -((s.sceneryOffset % propSpan) + propSpan);
         for (let px = propStart; px <= w + propSpan; px += propSpan) {
@@ -688,14 +694,12 @@ export default function DashboardBannerGame({ userId }) {
           drawHouse(px + 210, groundY, 0.45);
         }
 
-        // Scrolling sidewalk pebbles
         ctx.fillStyle = '#BBA987';
         for (let gx = -s.groundOffset; gx < w; gx += 44) {
           ctx.fillRect(gx + 10, groundY + 9, 7, 2);
           ctx.fillRect(gx + 28, groundY + 15, 5, 2);
         }
 
-        // Foreground treats, obstacles, cat, and popups
         s.treats.forEach((t) => drawTreat(t, timeSec));
         s.obstacles.forEach((obs) => drawObstacle(obs, groundY));
         drawCat(68, groundY, s.catY, s.runFrame, !s.isGrounded);
@@ -717,18 +721,8 @@ export default function DashboardBannerGame({ userId }) {
     };
   }, [mode, palette, avatarId]);
 
-  const handlePointerDown = () => {
-    if (mode === 'playing') triggerJump();
-  };
-
-  const handlePointerUp = () => {
-    if (mode === 'playing') cutJumpShort();
-  };
-
   return (
     <div
-      onPointerDown={handlePointerDown}
-      onPointerUp={handlePointerUp}
       style={{
         position: 'relative',
         width: '100%',
@@ -829,7 +823,7 @@ export default function DashboardBannerGame({ userId }) {
               whiteSpace: 'nowrap',
             }}
           >
-            {activeTip || 'Tap screen or press Space to jump'}
+            {activeTip || 'Tap anywhere or press Space to jump'}
           </span>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, pointerEvents: 'auto' }}>
@@ -848,7 +842,6 @@ export default function DashboardBannerGame({ userId }) {
             </span>
             <button
               type="button"
-              onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
                 setMode('idle');
@@ -875,7 +868,6 @@ export default function DashboardBannerGame({ userId }) {
       {/* Game Over Overlay */}
       {mode === 'gameover' && (
         <div
-          onPointerDown={(e) => e.stopPropagation()}
           style={{
             position: 'absolute',
             inset: 0,
