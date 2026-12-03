@@ -1,7 +1,5 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const db = require('../db');
 const { verifyToken, requireAdmin } = require('../middleware/auth');
 const logActivity = require('../utils/logActivity');
@@ -12,15 +10,12 @@ const router = express.Router();
 const LOOKS_OWNED = ['yes', 'no', 'not_sure'];
 const STATUSES = ['Reported', 'Under Review', 'Possible Owner', 'Rescued', 'In Shelter', 'Rejected'];
 
-const uploadDir = path.join(__dirname, '..', 'uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
-
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, uploadDir),
-    filename: (req, file, cb) => cb(null, 'report-' + Date.now() + path.extname(file.originalname).toLowerCase()),
-  }),
-  limits: { fileSize: 2 * 1024 * 1024 },
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 2 * 1024 * 1024,
+    fieldSize: 10 * 1024 * 1024,
+  },
   fileFilter: (req, file, cb) => {
     const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
     cb(ok ? null : new Error('Only JPG, PNG, or WEBP images are allowed'), ok);
@@ -34,9 +29,9 @@ function handleUpload(req, res, next) {
   });
 }
 
-function removePhoto(filename) {
-  if (!filename) return;
-  fs.unlink(path.join(uploadDir, filename), () => {});
+function fileToDataUrl(file) {
+  if (!file || !file.buffer) return null;
+  return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
 }
 
 function validate(b) {
@@ -106,7 +101,6 @@ router.post('/', verifyToken, handleUpload, async (req, res) => {
   const b = req.body;
   const problem = validate(b);
   if (problem) {
-    removePhoto(req.file?.filename);
     return res.status(400).json({ message: problem });
   }
 
@@ -122,9 +116,10 @@ router.post('/', verifyToken, handleUpload, async (req, res) => {
     });
 
     if (dupCheck.blocked) {
-      removePhoto(req.file?.filename);
       return res.status(dupCheck.status).json(dupCheck);
     }
+
+    const photoDataUrl = fileToDataUrl(req.file);
 
     const [result] = await db.query(
       `INSERT INTO stray_reports (user_id, location, description, photo, photo_hash, date_seen, looks_owned)
@@ -133,7 +128,7 @@ router.post('/', verifyToken, handleUpload, async (req, res) => {
         req.user.id,
         b.location.trim(),
         b.description || null,
-        req.file ? req.file.filename : null,
+        photoDataUrl,
         dupCheck.photoHash,
         b.date_seen || null,
         b.looks_owned || 'not_sure',
@@ -144,7 +139,6 @@ router.post('/', verifyToken, handleUpload, async (req, res) => {
     res.status(201).json({ message: 'Report submitted', id: result.insertId });
   } catch (err) {
     console.error(err);
-    removePhoto(req.file?.filename);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -154,7 +148,6 @@ router.put('/:id', verifyToken, handleUpload, async (req, res) => {
   const b = req.body;
   const problem = validate(b);
   if (problem) {
-    removePhoto(req.file?.filename);
     return res.status(400).json({ message: problem });
   }
 
@@ -162,15 +155,12 @@ router.put('/:id', verifyToken, handleUpload, async (req, res) => {
     const [rows] = await db.query('SELECT * FROM stray_reports WHERE id = ?', [req.params.id]);
     const report = rows[0];
     if (!report) {
-      removePhoto(req.file?.filename);
       return res.status(404).json({ message: 'Report not found' });
     }
     if (report.user_id !== req.user.id) {
-      removePhoto(req.file?.filename);
       return res.status(403).json({ message: 'You can only edit your own reports' });
     }
     if (report.status !== 'Reported') {
-      removePhoto(req.file?.filename);
       return res.status(403).json({ message: 'This report is already being reviewed and can no longer be edited' });
     }
 
@@ -190,11 +180,10 @@ router.put('/:id', verifyToken, handleUpload, async (req, res) => {
       });
 
       if (dupCheck.blocked) {
-        removePhoto(req.file?.filename);
         return res.status(dupCheck.status).json(dupCheck);
       }
 
-      photo = req.file.filename;
+      photo = fileToDataUrl(req.file);
       photoHash = dupCheck.photoHash;
     }
 
@@ -210,13 +199,11 @@ router.put('/:id', verifyToken, handleUpload, async (req, res) => {
         req.params.id,
       ]
     );
-    if (req.file) removePhoto(report.photo);
 
     await logActivity(req, req.user.id, 'Updated stray report', 'Stray Reports', `Updated report #${req.params.id}`);
     res.json({ message: 'Report updated' });
   } catch (err) {
     console.error(err);
-    removePhoto(req.file?.filename);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -264,7 +251,6 @@ router.delete('/:id', verifyToken, async (req, res) => {
     }
 
     await db.query('DELETE FROM stray_reports WHERE id = ?', [req.params.id]);
-    removePhoto(report.photo);
 
     await logActivity(req, req.user.id, 'Deleted stray report', 'Stray Reports', `Deleted report #${report.id}`);
     res.json({ message: 'Report deleted' });

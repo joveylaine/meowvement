@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import api, { UPLOADS_URL } from '../api';
+import api, { getPhotoUrl } from '../api';
 
 const HOME_TYPES = [
   'House - owned',
@@ -37,7 +37,7 @@ function resolvePhotoUrl(cat) {
     return raw;
   }
   const cleanFile = raw.replace(/^\/?(uploads\/)?/, '');
-  return `${UPLOADS_URL}${cleanFile}`;
+  return `${ getPhotoUrl }${cleanFile}`;
 }
 
 export default function AdoptCat() {

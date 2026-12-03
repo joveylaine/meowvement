@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import api, { UPLOADS_URL } from '../api';
+import api, { getPhotoUrl } from '../api';
 import EmptyState from '../components/EmptyState';
 
 const COLORS = [
@@ -254,7 +254,7 @@ export default function BrowseCats() {
               title={zoom > 1 ? 'Click to reset zoom' : 'Click or scroll to zoom in'}
             >
               <img
-                src={UPLOADS_URL + previewCat.photo}
+                src={getPhotoUrl(previewCat.photo)}
                 alt={previewCat.name}
                 style={{
                   transform: `scale(${zoom})`,
@@ -318,7 +318,7 @@ export default function BrowseCats() {
                     cursor: 'zoom-in',
                   }}
                 >
-                  <img src={UPLOADS_URL + c.photo} alt={c.name} />
+                  <img src={getPhotoUrl(c.photo)} alt={c.name} />
                   {c.status && (
                     <span className="cat-card-status-chip">{c.status}</span>
                   )}

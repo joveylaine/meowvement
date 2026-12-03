@@ -1,7 +1,5 @@
 const express = require('express');
 const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
 const db = require('../db');
 const { verifyToken, requireAdmin } = require('../middleware/auth');
 const logActivity = require('../utils/logActivity');
@@ -20,15 +18,12 @@ const AGES = [
   'Adult (1 to 7 years)', 'Senior (over 7 years)',
 ];
 
-const uploadDir = path.join(__dirname, '..', 'uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
-
 const upload = multer({
-  storage: multer.diskStorage({
-    destination: (req, file, cb) => cb(null, uploadDir),
-    filename: (req, file, cb) => cb(null, Date.now() + path.extname(file.originalname).toLowerCase()),
-  }),
-  limits: { fileSize: 2 * 1024 * 1024 },
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 2 * 1024 * 1024,
+    fieldSize: 10 * 1024 * 1024,
+  },
   fileFilter: (req, file, cb) => {
     const ok = ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype);
     cb(ok ? null : new Error('Only JPG, PNG, or WEBP images are allowed'), ok);
@@ -42,9 +37,16 @@ function handleUpload(req, res, next) {
   });
 }
 
-function removePhoto(filename) {
-  if (!filename) return;
-  fs.unlink(path.join(uploadDir, filename), () => {});
+function fileToDataUrl(file) {
+  if (!file || !file.buffer) return null;
+  return `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
+}
+
+function dataUrlToBuffer(dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string') return null;
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx === -1) return null;
+  return Buffer.from(dataUrl.slice(commaIdx + 1), 'base64');
 }
 
 function validate(b) {
@@ -127,37 +129,40 @@ router.post('/', verifyToken, requireAdmin, handleUpload, async (req, res) => {
   const b = req.body;
   const problem = validate(b);
   if (problem) {
-    removePhoto(req.file?.filename);
     return res.status(400).json({ message: problem });
   }
 
-  let photoFilename = req.file ? req.file.filename : null;
-
-  // Support promoting an existing stray report photo safely (copied so report deletion won't break cat photo)
-  if (!photoFilename && b.existing_photo) {
-    const safeName = path.basename(b.existing_photo);
-    const srcPath = path.join(uploadDir, safeName);
-    if (fs.existsSync(srcPath)) {
-      const copiedName = `${Date.now()}-${safeName}`;
-      fs.copyFileSync(srcPath, path.join(uploadDir, copiedName));
-      photoFilename = copiedName;
-    }
-  }
-
-  if (!photoFilename) {
-    return res.status(400).json({ message: 'A photo is required' });
-  }
-
   const reportId = b.report_id ? Number(b.report_id) : null;
+  let photoData = req.file ? fileToDataUrl(req.file) : null;
+  let fileForHash = req.file || null;
 
   try {
+    // Support promoting an existing stray report photo stored in MySQL
+    if (!photoData && b.existing_photo && String(b.existing_photo).startsWith('data:image/')) {
+      photoData = b.existing_photo;
+      const buf = dataUrlToBuffer(photoData);
+      if (buf) fileForHash = { buffer: buf };
+    }
+
+    if (!photoData && reportId) {
+      const [repRows] = await db.query('SELECT photo FROM stray_reports WHERE id = ? LIMIT 1', [reportId]);
+      if (repRows[0]?.photo && String(repRows[0].photo).startsWith('data:image/')) {
+        photoData = repRows[0].photo;
+        const buf = dataUrlToBuffer(photoData);
+        if (buf) fileForHash = { buffer: buf };
+      }
+    }
+
+    if (!photoData) {
+      return res.status(400).json({ message: 'A photo is required' });
+    }
+
     const dupCheck = await checkDuplicateCatListing(db, {
-      file: { path: path.join(uploadDir, photoFilename) },
+      file: fileForHash,
       reportId,
     });
 
     if (dupCheck.blocked) {
-      removePhoto(photoFilename);
       return res.status(dupCheck.status).json({ message: dupCheck.message });
     }
 
@@ -171,7 +176,7 @@ router.post('/', verifyToken, requireAdmin, handleUpload, async (req, res) => {
         b.age || null,
         b.color || null,
         b.description || null,
-        photoFilename,
+        photoData,
         dupCheck.photoHash,
         reportId,
         b.vaccinated === '1' ? 1 : 0,
@@ -182,7 +187,6 @@ router.post('/', verifyToken, requireAdmin, handleUpload, async (req, res) => {
     await logActivity(req, req.user.id, 'Added cat', 'Cats', `Added cat "${b.name.trim()}" (ID ${result.insertId})`);
     res.status(201).json({ message: 'Cat added', id: result.insertId });
   } catch (err) {
-    removePhoto(photoFilename);
     if (err.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({ message: 'This rescue report has already been listed as a cat.' });
     }
@@ -196,7 +200,6 @@ router.put('/:id', verifyToken, requireAdmin, handleUpload, async (req, res) => 
   const b = req.body;
   const problem = validate(b);
   if (problem) {
-    removePhoto(req.file?.filename);
     return res.status(400).json({ message: problem });
   }
 
@@ -204,12 +207,10 @@ router.put('/:id', verifyToken, requireAdmin, handleUpload, async (req, res) => 
     const [rows] = await db.query('SELECT * FROM cats WHERE id = ?', [req.params.id]);
     const cat = rows[0];
     if (!cat) {
-      removePhoto(req.file?.filename);
       return res.status(404).json({ message: 'Cat not found' });
     }
 
     if (!req.file && !cat.photo) {
-      removePhoto(req.file?.filename);
       return res.status(400).json({ message: 'Please upload a photo for this cat' });
     }
 
@@ -226,13 +227,12 @@ router.put('/:id', verifyToken, requireAdmin, handleUpload, async (req, res) => 
           [photoHash, req.params.id]
         );
         if (dupPhotos.length > 0) {
-          removePhoto(req.file.filename);
           return res.status(409).json({
             message: `A cat with this exact photo ("${dupPhotos[0].name}") is already listed.`,
           });
         }
       }
-      photo = req.file.filename;
+      photo = fileToDataUrl(req.file);
     }
 
     await db.query(
@@ -253,13 +253,11 @@ router.put('/:id', verifyToken, requireAdmin, handleUpload, async (req, res) => 
         req.params.id,
       ]
     );
-    if (req.file) removePhoto(cat.photo);
 
     await logActivity(req, req.user.id, 'Updated cat', 'Cats', `Updated cat "${b.name.trim()}" (ID ${req.params.id})`);
     res.json({ message: 'Cat updated' });
   } catch (err) {
     console.error(err);
-    removePhoto(req.file?.filename);
     res.status(500).json({ message: 'Server error' });
   }
 });
@@ -272,7 +270,6 @@ router.delete('/:id', verifyToken, requireAdmin, async (req, res) => {
     if (!cat) return res.status(404).json({ message: 'Cat not found' });
 
     await db.query('DELETE FROM cats WHERE id = ?', [req.params.id]);
-    removePhoto(cat.photo);
 
     await logActivity(req, req.user.id, 'Deleted cat', 'Cats', `Deleted cat "${cat.name}" (ID ${cat.id})`);
     res.json({ message: 'Cat deleted' });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import api, { UPLOADS_URL } from '../api';
+import api, { getPhotoUrl } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import EmptyState from '../components/EmptyState';
 
@@ -199,7 +199,7 @@ export default function ManageRequests() {
               </button>
             </div>
             <div className="lightbox-img-wrap">
-              <img src={UPLOADS_URL + previewReq.cat_photo} alt={previewReq.cat_name} />
+              <img src={getPhotoUrl(previewReq.cat_photo)} alt={previewReq.cat_name} />
             </div>
             {previewReq.reason && <p className="lightbox-desc">{previewReq.reason}</p>}
           </div>
@@ -234,7 +234,7 @@ export default function ManageRequests() {
             <div className="review-preview-row">
               {reviewing.cat_photo && (
                 <img
-                  src={UPLOADS_URL + reviewing.cat_photo}
+                  src={getPhotoUrl(reviewing.cat_photo)}
                   alt={reviewing.cat_name}
                   className="review-thumb"
                   title="Click to enlarge"
@@ -447,7 +447,7 @@ export default function ManageRequests() {
                           onClick={() => setPreviewReq(r)}
                           title="Click to view full photo"
                         >
-                          <img className="thumb" src={UPLOADS_URL + r.cat_photo} alt={r.cat_name} />
+                          <img className="thumb" src={getPhotoUrl(r.cat_photo)} alt={r.cat_name} />
                         </button>
                       ) : (
                         '-'
@@ -506,7 +506,7 @@ export default function ManageRequests() {
                       onClick={() => setPreviewReq(r)}
                       title="Tap to enlarge photo"
                     >
-                      <img className="m-report-thumb" src={UPLOADS_URL + r.cat_photo} alt={r.cat_name} />
+                      <img className="m-report-thumb" src={getPhotoUrl(r.cat_photo)} alt={r.cat_name} />
                     </button>
                   ) : (
                     <div className="m-report-thumb m-report-no-photo">No Photo</div>

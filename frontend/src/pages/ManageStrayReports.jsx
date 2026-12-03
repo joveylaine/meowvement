@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api, { UPLOADS_URL } from '../api';
+import api, { getPhotoUrl } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import { splitLocation } from '../components/LocationPicker';
 import EmptyState from '../components/EmptyState';
@@ -176,7 +176,7 @@ export default function ManageStrayReports() {
     setPromoting(r);
     setPromoteError('');
     setPromotePhoto(null);
-    setPromotePreview(r.photo ? UPLOADS_URL + r.photo : '');
+    setPromotePreview(r.photo ? getPhotoUrl(r.photo) : '');
     setPromoteForm({
       name: '',
       breed_id: breeds[0]?.id || '',
@@ -377,7 +377,7 @@ export default function ManageStrayReports() {
 
             <div className="lightbox-img-wrap">
               <img
-                src={UPLOADS_URL + previewReport.photo}
+                src={getPhotoUrl(previewReport.photo)}
                 alt={`Stray at ${splitLocation(previewReport.location).address}`}
               />
             </div>
@@ -417,7 +417,7 @@ export default function ManageStrayReports() {
             <div className="review-preview-row">
               {reviewing.photo && (
                 <img
-                  src={UPLOADS_URL + reviewing.photo}
+                  src={getPhotoUrl(reviewing.photo)}
                   alt="stray"
                   className="review-thumb"
                   title="Click to enlarge"
@@ -785,7 +785,7 @@ export default function ManageStrayReports() {
                             onClick={() => setPreviewReport(r)}
                             title="Click to view full photo"
                           >
-                            <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" />
+                            <img className="thumb" src={getPhotoUrl(r.photo)} alt="stray" />
                           </button>
                         ) : (
                           '-'
@@ -862,7 +862,7 @@ export default function ManageStrayReports() {
                         onClick={() => setPreviewReport(r)}
                         title="Tap to enlarge photo"
                       >
-                        <img className="m-report-thumb" src={UPLOADS_URL + r.photo} alt="stray" />
+                        <img className="m-report-thumb" src={getPhotoUrl(r.photo)} alt="stray" />
                       </button>
                     ) : (
                       <div className="m-report-thumb m-report-no-photo">No Photo</div>

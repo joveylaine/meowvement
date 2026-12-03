@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import api, { UPLOADS_URL } from '../api';
+import api, { getPhotoUrl } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import EmptyState from '../components/EmptyState';
 
@@ -248,7 +248,7 @@ export default function MyRequests() {
               onClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
             >
               <img
-                src={UPLOADS_URL + previewReq.cat_photo}
+                src={getPhotoUrl(previewReq.cat_photo)}
                 alt={previewReq.cat_name}
                 style={{
                   transform: `scale(${zoom})`,
@@ -404,7 +404,7 @@ export default function MyRequests() {
                           onClick={() => openLightbox(r)}
                           title="Click to view & zoom photo"
                         >
-                          <img className="thumb" src={UPLOADS_URL + r.cat_photo} alt={r.cat_name} />
+                          <img className="thumb" src={getPhotoUrl(r.cat_photo)} alt={r.cat_name} />
                         </button>
                       ) : (
                         '-'
@@ -454,7 +454,7 @@ export default function MyRequests() {
                         onClick={() => openLightbox(r)}
                         title="Tap to view & zoom photo"
                       >
-                        <img className="m-report-thumb" src={UPLOADS_URL + r.cat_photo} alt={r.cat_name} />
+                        <img className="m-report-thumb" src={getPhotoUrl(r.cat_photo)} alt={r.cat_name} />
                       </button>
                     ) : (
                       <div className="m-report-thumb m-report-no-photo">No Photo</div>

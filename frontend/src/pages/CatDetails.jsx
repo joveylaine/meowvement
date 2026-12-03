@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import api, { UPLOADS_URL } from '../api';
+import api, { getPhotoUrl } from '../api';
 
 export default function CatDetails() {
   const { id } = useParams();
@@ -21,7 +21,7 @@ export default function CatDetails() {
       <Link to="/cats" className="terms-back">&larr; Back to cats</Link>
       <div className="cat-detail">
         {cat.photo ? (
-          <img src={UPLOADS_URL + cat.photo} alt={cat.name} />
+          <img src={getPhotoUrl(cat.photo)} alt={cat.name} />
         ) : (
           <div className="no-photo big">No photo</div>
         )}

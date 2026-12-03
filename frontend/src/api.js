@@ -11,3 +11,11 @@ api.interceptors.request.use((config) => {
 
 export default api;
 export const UPLOADS_URL = `${API_URL}/uploads/`;
+
+export function getPhotoUrl(photo) {
+  if (!photo) return '';
+  if (photo.startsWith('data:') || photo.startsWith('http://') || photo.startsWith('https://')) {
+    return photo;
+  }
+  return `${UPLOADS_URL}${photo}`;
+}

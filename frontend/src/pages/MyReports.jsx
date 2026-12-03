@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import api, { UPLOADS_URL } from '../api';
+import api, { getPhotoUrl } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import LocationPicker, { splitLocation, joinLocation } from '../components/LocationPicker';
 
@@ -409,7 +409,7 @@ export default function MyReports() {
               onClick={() => setZoom((z) => (z > 1 ? 1 : 2))}
             >
               <img
-                src={UPLOADS_URL + previewReport.photo}
+                src={getPhotoUrl(previewReport.photo)}
                 alt="Reported stray"
                 style={{
                   transform: `scale(${zoom})`,
@@ -521,7 +521,7 @@ export default function MyReports() {
             <div className="cat-upload-row">
               {editPhotoPreview || editing.photo ? (
                 <img
-                  src={editPhotoPreview || UPLOADS_URL + editing.photo}
+                  src={editPhotoPreview || getPhotoUrl(editing.photo)}
                   alt="Stray preview"
                   className="cat-upload-preview"
                 />
@@ -634,7 +634,7 @@ export default function MyReports() {
                           onClick={() => openLightbox(r)}
                           title="Click to view & zoom photo"
                         >
-                          <img className="thumb" src={UPLOADS_URL + r.photo} alt="stray" />
+                          <img className="thumb" src={getPhotoUrl(r.photo)} alt="stray" />
                         </button>
                       ) : (
                         '-'
@@ -684,7 +684,7 @@ export default function MyReports() {
                         onClick={() => openLightbox(r)}
                         title="Tap to view & zoom photo"
                       >
-                        <img className="m-report-thumb" src={UPLOADS_URL + r.photo} alt="Reported stray" />
+                        <img className="m-report-thumb" src={getPhotoUrl(r.photo)} alt="Reported stray" />
                       </button>
                     ) : (
                       <div className="m-report-thumb m-report-no-photo">No Photo</div>

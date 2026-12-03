@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import api, { UPLOADS_URL } from '../api';
+import api, { getPhotoUrl } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import EmptyState from '../components/EmptyState';
 
@@ -179,7 +179,7 @@ export default function ManageCats() {
     }
   };
 
-  const activePhotoSrc = photoPreview || (existingPhoto ? UPLOADS_URL + existingPhoto : '');
+  const activePhotoSrc = photoPreview || (existingPhoto ? getPhotoUrl(existingPhoto) : '');
 
   return (
     <div>
@@ -275,7 +275,7 @@ export default function ManageCats() {
               </button>
             </div>
             <div className="lightbox-img-wrap">
-              <img src={UPLOADS_URL + previewCat.photo} alt={previewCat.name} />
+              <img src={getPhotoUrl(previewCat.photo)} alt={previewCat.name} />
             </div>
             {previewCat.description && <p className="lightbox-desc">{previewCat.description}</p>}
           </div>
@@ -501,7 +501,7 @@ export default function ManageCats() {
                           onClick={() => setPreviewCat(c)}
                           title="Click to enlarge"
                         >
-                          <img className="thumb" src={UPLOADS_URL + c.photo} alt={c.name} />
+                          <img className="thumb" src={getPhotoUrl(c.photo)} alt={c.name} />
                         </button>
                       ) : (
                         '-'
@@ -547,7 +547,7 @@ export default function ManageCats() {
                       onClick={() => setPreviewCat(c)}
                       title="Tap to enlarge photo"
                     >
-                      <img className="m-report-thumb" src={UPLOADS_URL + c.photo} alt={c.name} />
+                      <img className="m-report-thumb" src={getPhotoUrl(c.photo)} alt={c.name} />
                     </button>
                   ) : (
                     <div className="m-report-thumb m-report-no-photo">No Photo</div>
