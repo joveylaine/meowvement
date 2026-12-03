@@ -10,7 +10,7 @@ import CatAvatar, {
 
 export default function Profile() {
   const navigate = useNavigate();
-  const { user, logout, updateUser } = useAuth();
+  const { user, updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [selectedAvatar, setSelectedAvatar] = useState('initials');
   const [form, setForm] = useState({ full_name: '', contact_number: '', address: '' });
@@ -99,8 +99,7 @@ export default function Profile() {
   };
 
   const handleForgotPasswordRedirect = () => {
-    navigate('/forgot-password', { replace: true });
-    logout();
+    navigate('/forgot-password', { state: { email: profile?.email || '' } });
   };
 
   if (!profile) return error ? <p className="error">{error}</p> : <p className="muted">Loading...</p>;
