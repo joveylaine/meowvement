@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import api, { getPhotoUrl } from '../api';
 import { useDialog } from '../components/DialogProvider';
 import EmptyState from '../components/EmptyState';
@@ -37,10 +37,15 @@ function getAdopterName(req) {
 
 export default function MyRequests() {
   const { confirm, notify } = useDialog();
+  const [searchParams] = useSearchParams();
 
+  const initialTab = searchParams.get('tab');
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('active');
+  const [tab, setTab] = useState(
+    ['active', 'history', 'all'].includes(initialTab) ? initialTab : 'active'
+  );
+  const [autoSwitched, setAutoSwitched] = useState(Boolean(initialTab));
   const [editing, setEditing] = useState(null);
   const [previewReq, setPreviewReq] = useState(null);
   const [certReq, setCertReq] = useState(null);
@@ -55,7 +60,17 @@ export default function MyRequests() {
       setLoading(true);
       setListError('');
       const res = await api.get('/adoption-requests/mine');
-      setRequests(res.data);
+      const rows = res.data;
+      setRequests(rows);
+
+      if (!autoSwitched) {
+        const hasActive = rows.some((r) => ACTIVE_STATUSES.includes(r.status));
+        const hasHistory = rows.some((r) => HISTORY_STATUSES.includes(r.status));
+        if (!hasActive && hasHistory) {
+          setTab('history');
+        }
+        setAutoSwitched(true);
+      }
     } catch (err) {
       setListError(err.response?.data?.message || err.message);
     } finally {
