@@ -13,7 +13,7 @@ const transporter = nodemailer.createTransport({
   host: 'smtp.gmail.com',
   port: 465,
   secure: true,
-  family: 4, // Forces IPv4 so Railway does not stall on IPv6
+  family: 4,
   connectionTimeout: 10000,
   greetingTimeout: 10000,
   socketTimeout: 10000,
@@ -23,10 +23,53 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+async function sendEmail({ to, subject, html, text }) {
+  if (process.env.BREVO_API_KEY) {
+    const rawSender = (
+      process.env.BREVO_SENDER_EMAIL ||
+      process.env.BREVO_SENDER ||
+      process.env.EMAIL_USER ||
+      ''
+    ).trim();
+    const senderMatch = rawSender.match(/<([^>]+)>/);
+    const senderEmail = senderMatch ? senderMatch[1].trim() : rawSender;
+
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'api-key': process.env.BREVO_API_KEY.trim(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { name: 'Meowvement', email: senderEmail },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+    });
+
+    if (!response.ok) {
+      const errBody = await response.text();
+      throw new Error(`Brevo API error (${response.status}): ${errBody}`);
+    }
+    return;
+  }
+
+  // Fallback to Nodemailer for local development if BREVO_API_KEY is not set
+  await transporter.sendMail({
+    from: `"Meowvement" <${process.env.EMAIL_USER}>`,
+    to,
+    subject,
+    html,
+    text,
+  });
+}
+
 async function sendOtpEmail(email, fullName, otp) {
   try {
-    await transporter.sendMail({
-      from: `"Meowvement" <${process.env.EMAIL_USER}>`,
+    await sendEmail({
       to: email,
       subject: `${otp} is your Meowvement verification code`,
       html: `
@@ -43,7 +86,7 @@ async function sendOtpEmail(email, fullName, otp) {
       text: `Hi ${fullName}, your Meowvement verification code is ${otp} (valid for 10 minutes).`,
     });
   } catch (err) {
-    console.error('Nodemailer OTP error:', err);
+    console.error('OTP email error:', err);
     throw new Error('Failed to send verification email');
   }
 }
@@ -236,7 +279,7 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// 5. FORGOT PASSWORD (sends reset link via Gmail / Nodemailer)
+// 5. FORGOT PASSWORD (sends reset link via Brevo API / Nodemailer)
 router.post('/forgot-password', async (req, res) => {
   const { email } = req.body;
   if (!email) {
@@ -266,8 +309,7 @@ router.post('/forgot-password', async (req, res) => {
     const resetLink = `${clientUrl}/reset-password/${rawToken}`;
 
     try {
-      await transporter.sendMail({
-        from: `"Meowvement" <${process.env.EMAIL_USER}>`,
+      await sendEmail({
         to: user.email,
         subject: 'Reset your Meowvement password',
         html: `
@@ -286,8 +328,8 @@ router.post('/forgot-password', async (req, res) => {
         text: `Hi ${user.full_name}, reset your Meowvement password here (valid for 15 minutes): ${resetLink}`,
       });
     } catch (mailErr) {
-      console.error('Nodemailer reset email error:', mailErr);
-      return res.status(502).json({ message: 'Failed to send reset email. Check Gmail credentials in .env.' });
+      console.error('Reset email error:', mailErr);
+      return res.status(502).json({ message: 'Failed to send reset email.' });
     }
 
     await logActivity(req, user.id, 'Password Reset Requested', 'Users', `Reset link emailed to ${user.email}`);
