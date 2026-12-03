@@ -2,14 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getSavedCatAvatar } from './CatAvatar';
 
 const CAT_PALETTES = {
-  initials: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#2E2A27', eye: '#F0B65A' },
-  void: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#2E2A27', eye: '#F0B65A' },
-  tuxedo: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#FFFFFF', eye: '#F0B65A' },
-  ginger: { body: '#D97724', accent: '#9A4A0E', belly: '#FFF3E0', eye: '#1E1C1A' },
-  calico: { body: '#FFFDF9', accent: '#D97724', belly: '#1E1C1A', eye: '#15803D' },
-  siamese: { body: '#E8D8C3', accent: '#4A3525', belly: '#F5ECE0', eye: '#2563EB' },
-  russian: { body: '#6B7280', accent: '#4B5563', belly: '#9CA3AF', eye: '#10B981' },
-  cream: { body: '#F3D5A5', accent: '#D4A359', belly: '#FFFDF9', eye: '#78350F' },
+  initials: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#2E2A27', eye: '#F0B65A', earInner: '#E5989B' },
+  void: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#2E2A27', eye: '#F0B65A', earInner: '#E5989B' },
+  tuxedo: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#FFFFFF', eye: '#F0B65A', earInner: '#F4A29E' },
+  ginger: { body: '#D97724', accent: '#9A4A0E', belly: '#FFF3E0', eye: '#1E1C1A', earInner: '#F4A29E' },
+  calico: { body: '#FFFDF9', accent: '#D97724', belly: '#1E1C1A', eye: '#15803D', earInner: '#F4A29E' },
+  siamese: { body: '#E8D8C3', accent: '#4A3525', belly: '#F5ECE0', eye: '#2563EB', earInner: '#D8A499' },
+  russian: { body: '#6B7280', accent: '#4B5563', belly: '#9CA3AF', eye: '#10B981', earInner: '#E5989B' },
+  cream: { body: '#F3D5A5', accent: '#D4A359', belly: '#FFFDF9', eye: '#78350F', earInner: '#F4A29E' },
 };
 
 const CARE_TIPS = [
@@ -35,14 +35,15 @@ export default function DashboardBannerGame({ userId }) {
   const avatarId = getSavedCatAvatar(userId);
   const palette = CAT_PALETTES[avatarId] || CAT_PALETTES.void;
 
-  // Mutable simulation state inside ref for smooth 60fps animation
   const simRef = useRef({
     catY: 0,
     catVy: 0,
     isGrounded: true,
     runFrame: 0,
     groundOffset: 0,
-    cloudOffset: 0,
+    sceneryOffset: 0,
+    hillOffset: 0,
+    clouds: null,
     speed: 250,
     score: 0,
     nextObstacleIn: 1.1,
@@ -75,7 +76,7 @@ export default function DashboardBannerGame({ userId }) {
   const triggerJump = useCallback(() => {
     const s = simRef.current;
     if (s.isGrounded) {
-      s.catVy = 460;
+      s.catVy = 465;
       s.isGrounded = false;
     }
   }, []);
@@ -87,7 +88,7 @@ export default function DashboardBannerGame({ userId }) {
     }
   }, []);
 
-  // Keyboard support (only active while playing or on game over so normal browsing is unaffected)
+  // Keyboard support (active only during gameplay / gameover)
   useEffect(() => {
     if (mode === 'idle') return undefined;
 
@@ -137,50 +138,133 @@ export default function DashboardBannerGame({ userId }) {
     const observer = new ResizeObserver(resizeCanvas);
     observer.observe(canvas);
 
-    const drawCloud = (x, y, scale = 1) => {
-      ctx.fillStyle = 'rgba(255, 253, 249, 0.85)';
+    const drawSun = (w) => {
+      const sunX = Math.max(64, w * 0.12);
+      const sunY = 30;
+      const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 34);
+      glow.addColorStop(0, 'rgba(246, 196, 83, 0.55)');
+      glow.addColorStop(1, 'rgba(246, 196, 83, 0)');
+      ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(x, y, 12 * scale, 0, Math.PI * 2);
-      ctx.arc(x + 12 * scale, y - 4 * scale, 15 * scale, 0, Math.PI * 2);
-      ctx.arc(x + 26 * scale, y, 11 * scale, 0, Math.PI * 2);
+      ctx.arc(sunX, sunY, 34, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#F7C968';
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 12, 0, Math.PI * 2);
       ctx.fill();
     };
 
-    const drawTree = (x, groundY) => {
-      // Trunk
-      ctx.fillStyle = '#7C5A3C';
-      ctx.fillRect(x - 3, groundY - 22, 6, 22);
-      // Foliage
-      ctx.fillStyle = '#8FA876';
+    const drawCloud = (x, y, scale = 1) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+
+      // Soft warm under-shadow
+      ctx.fillStyle = '#E8DEC8';
       ctx.beginPath();
-      ctx.arc(x, groundY - 28, 14, 0, Math.PI * 2);
+      ctx.arc(-12, 4, 11, 0, Math.PI * 2);
+      ctx.arc(2, 3, 14, 0, Math.PI * 2);
+      ctx.arc(17, 4, 11, 0, Math.PI * 2);
       ctx.fill();
+
+      // Fluffy cream-white cloud puffs
+      ctx.fillStyle = '#FFFDF9';
+      ctx.beginPath();
+      ctx.arc(-13, 1, 11, 0, Math.PI * 2);
+      ctx.arc(0, -4, 15, 0, Math.PI * 2);
+      ctx.arc(15, 0, 12, 0, Math.PI * 2);
+      ctx.arc(25, 4, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    };
+
+    const drawHills = (w, groundY, offset) => {
+      ctx.fillStyle = '#E7DEC8';
+      ctx.beginPath();
+      ctx.moveTo(0, groundY);
+      const span = 240;
+      const startX = -((offset % span) + span);
+      for (let x = startX; x <= w + span; x += span) {
+        ctx.quadraticCurveTo(x + span * 0.25, groundY - 26, x + span * 0.5, groundY - 12);
+        ctx.quadraticCurveTo(x + span * 0.75, groundY + 2, x + span, groundY - 14);
+      }
+      ctx.lineTo(w, groundY);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    const drawBush = (x, groundY, scale = 1, alpha = 1) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#97B07C';
+      ctx.beginPath();
+      ctx.arc(x - 8 * scale, groundY - 6 * scale, 8 * scale, 0, Math.PI * 2);
+      ctx.arc(x, groundY - 10 * scale, 10 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 9 * scale, groundY - 6 * scale, 7.5 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const drawTree = (x, groundY, alpha = 1) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = '#856242';
+      ctx.fillRect(x - 3, groundY - 24, 6, 24);
+
+      ctx.fillStyle = '#8CA872';
+      ctx.beginPath();
+      ctx.arc(x, groundY - 30, 14, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#A3BE88';
+      ctx.beginPath();
+      ctx.arc(x - 4, groundY - 33, 8, 0, Math.PI * 2);
+      ctx.fill();
+
       ctx.strokeStyle = '#3B322C';
       ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x, groundY - 30, 14, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     };
 
-    const drawHouse = (x, groundY) => {
-      // House body
+    const drawHouse = (x, groundY, alpha = 1) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // House walls
       ctx.fillStyle = '#FFFDF9';
       ctx.strokeStyle = '#3B322C';
       ctx.lineWidth = 1.5;
-      ctx.fillRect(x, groundY - 38, 44, 38);
-      ctx.strokeRect(x, groundY - 38, 44, 38);
+      ctx.fillRect(x, groundY - 38, 46, 38);
+      ctx.strokeRect(x, groundY - 38, 46, 38);
+
+      // Chimney
+      ctx.fillStyle = '#C97B53';
+      ctx.fillRect(x + 31, groundY - 54, 7, 14);
+      ctx.strokeRect(x + 31, groundY - 54, 7, 14);
 
       // Roof
       ctx.fillStyle = '#3B322C';
       ctx.beginPath();
       ctx.moveTo(x - 5, groundY - 38);
-      ctx.lineTo(x + 22, groundY - 58);
-      ctx.lineTo(x + 49, groundY - 38);
+      ctx.lineTo(x + 23, groundY - 58);
+      ctx.lineTo(x + 51, groundY - 38);
       ctx.closePath();
       ctx.fill();
 
+      // Cozy window
+      ctx.fillStyle = '#FBE3A1';
+      ctx.fillRect(x + 8, groundY - 28, 10, 10);
+      ctx.strokeRect(x + 8, groundY - 28, 10, 10);
+
       // Door
       ctx.fillStyle = '#E6A83A';
-      ctx.fillRect(x + 16, groundY - 20, 12, 20);
-      ctx.strokeRect(x + 16, groundY - 20, 12, 20);
+      ctx.fillRect(x + 24, groundY - 21, 13, 21);
+      ctx.strokeRect(x + 24, groundY - 21, 13, 21);
+      ctx.restore();
     };
 
     const drawFlower = (x, groundY, color) => {
@@ -197,7 +281,15 @@ export default function DashboardBannerGame({ userId }) {
       ctx.fill();
     };
 
-    const drawCat = (x, y, legPhase, isJumping) => {
+    const drawCat = (x, groundY, jumpHeight, legPhase, isJumping) => {
+      // Ground shadow under cat
+      const shadowRadius = Math.max(6, 15 - jumpHeight * 0.11);
+      ctx.fillStyle = 'rgba(59, 50, 44, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(x + 2, groundY + 1, shadowRadius, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const y = groundY - jumpHeight;
       ctx.save();
       ctx.translate(x, y);
 
@@ -208,19 +300,18 @@ export default function DashboardBannerGame({ userId }) {
       ctx.beginPath();
       ctx.moveTo(-14, -14);
       const tailWag = isJumping ? -10 : Math.sin(legPhase * 1.4) * 5;
-      ctx.quadraticCurveTo(-24, -22 + tailWag, -20, -30 + tailWag);
+      ctx.quadraticCurveTo(-24, -23 + tailWag, -20, -31 + tailWag);
       ctx.stroke();
 
       // Legs
       ctx.strokeStyle = palette.body;
       ctx.lineWidth = 3.5;
       const swing = isJumping ? 5 : Math.sin(legPhase) * 6;
-      // Back legs
       ctx.beginPath();
       ctx.moveTo(-8, -6);
       ctx.lineTo(-10 - swing, 0);
       ctx.stroke();
-      // Front legs
+
       ctx.beginPath();
       ctx.moveTo(8, -6);
       ctx.lineTo(10 + swing, 0);
@@ -238,13 +329,26 @@ export default function DashboardBannerGame({ userId }) {
       ctx.ellipse(6, -11, 6, 5.5, 0.2, 0, Math.PI * 2);
       ctx.fill();
 
+      // Collar + Tiny Golden Bell
+      ctx.strokeStyle = '#DC2626';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(6, -18);
+      ctx.lineTo(12, -13);
+      ctx.stroke();
+
+      ctx.fillStyle = '#F59E0B';
+      ctx.beginPath();
+      ctx.arc(13, -13, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+
       // Head
       ctx.fillStyle = palette.body;
       ctx.beginPath();
-      ctx.arc(13, -22, 9, 0, Math.PI * 2);
+      ctx.arc(13, -22, 9.2, 0, Math.PI * 2);
       ctx.fill();
 
-      // Ears
+      // Outer Ears
       ctx.fillStyle = palette.accent;
       ctx.beginPath();
       ctx.moveTo(7, -28);
@@ -260,13 +364,26 @@ export default function DashboardBannerGame({ userId }) {
       ctx.closePath();
       ctx.fill();
 
-      // Eye
-      ctx.fillStyle = palette.eye;
+      // Inner Ears
+      ctx.fillStyle = palette.earInner;
       ctx.beginPath();
-      ctx.arc(16.5, -22.5, 1.7, 0, Math.PI * 2);
+      ctx.moveTo(8.5, -28.5);
+      ctx.lineTo(9.7, -33.5);
+      ctx.lineTo(12.5, -29);
+      ctx.closePath();
       ctx.fill();
 
-      // Outline for light coats (Calico / Cream)
+      // Eye + Catchlight
+      ctx.fillStyle = palette.eye;
+      ctx.beginPath();
+      ctx.arc(16.5, -22.5, 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFDF9';
+      ctx.beginPath();
+      ctx.arc(17, -23.1, 0.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outline for light coats
       if (avatarId === 'calico' || avatarId === 'cream' || avatarId === 'siamese') {
         ctx.strokeStyle = 'rgba(35, 30, 27, 0.28)';
         ctx.lineWidth = 1;
@@ -280,30 +397,36 @@ export default function DashboardBannerGame({ userId }) {
 
     const drawObstacle = (obs, groundY) => {
       if (obs.type === 'box') {
-        ctx.fillStyle = '#C89255';
-        ctx.strokeStyle = '#5C3D1E';
+        ctx.fillStyle = '#D49A5A';
+        ctx.strokeStyle = '#4A3118';
         ctx.lineWidth = 1.5;
         ctx.fillRect(obs.x, groundY - obs.h, obs.w, obs.h);
         ctx.strokeRect(obs.x, groundY - obs.h, obs.w, obs.h);
-        // Box tape line
-        ctx.fillStyle = '#E8C391';
-        ctx.fillRect(obs.x + obs.w * 0.35, groundY - obs.h, obs.w * 0.3, 6);
+        // Box top flap shadow & tape
+        ctx.fillStyle = '#B87D3E';
+        ctx.fillRect(obs.x + 1, groundY - obs.h + 1, obs.w - 2, 4);
+        ctx.fillStyle = '#F3D5A5';
+        ctx.fillRect(obs.x + obs.w * 0.36, groundY - obs.h, obs.w * 0.28, 8);
       } else if (obs.type === 'cone') {
-        ctx.fillStyle = '#EA580C';
+        // Cone base
+        ctx.fillStyle = '#9A3412';
+        ctx.fillRect(obs.x - 1, groundY - 3, obs.w + 2, 3);
+        // Cone body
+        ctx.fillStyle = '#F97316';
         ctx.strokeStyle = '#7C2D12';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(obs.x + 2, groundY);
+        ctx.moveTo(obs.x + 2, groundY - 2);
         ctx.lineTo(obs.x + obs.w / 2, groundY - obs.h);
-        ctx.lineTo(obs.x + obs.w - 2, groundY);
+        ctx.lineTo(obs.x + obs.w - 2, groundY - 2);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // White reflective stripe
+        // White reflective band
         ctx.fillStyle = '#FFFDF9';
-        ctx.fillRect(obs.x + obs.w * 0.26, groundY - obs.h * 0.55, obs.w * 0.48, 5);
+        ctx.fillRect(obs.x + obs.w * 0.27, groundY - obs.h * 0.56, obs.w * 0.46, 5);
       } else {
-        // Puddle
+        // Water puddle with shimmer
         ctx.fillStyle = '#60A5FA';
         ctx.strokeStyle = '#2563EB';
         ctx.lineWidth = 1.3;
@@ -311,13 +434,28 @@ export default function DashboardBannerGame({ userId }) {
         ctx.ellipse(obs.x + obs.w / 2, groundY - 2, obs.w / 2, 4.5, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+
+        ctx.strokeStyle = '#DBEAFE';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(obs.x + obs.w * 0.28, groundY - 2.5);
+        ctx.lineTo(obs.x + obs.w * 0.62, groundY - 2.5);
+        ctx.stroke();
       }
     };
 
-    const drawTreat = (t) => {
+    const drawTreat = (t, timeSec) => {
+      const bob = Math.sin(timeSec * 5 + t.x * 0.05) * 3;
       ctx.save();
-      ctx.translate(t.x, t.y);
-      // Golden fish treat
+      ctx.translate(t.x, t.y + bob);
+
+      // Soft golden halo
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Golden fish body
       ctx.fillStyle = '#F59E0B';
       ctx.strokeStyle = '#92400E';
       ctx.lineWidth = 1.2;
@@ -325,18 +463,27 @@ export default function DashboardBannerGame({ userId }) {
       ctx.ellipse(0, 0, 9, 5, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
+
       // Tail fin
       ctx.beginPath();
       ctx.moveTo(-8, 0);
-      ctx.lineTo(-14, -4);
-      ctx.lineTo(-14, 4);
+      ctx.lineTo(-14, -4.5);
+      ctx.lineTo(-14, 4.5);
       ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Fish eye
+      ctx.fillStyle = '#FFFDF9';
+      ctx.beginPath();
+      ctx.arc(4.5, -1, 1.3, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     };
 
     const step = (now) => {
       const dt = Math.min((now - lastTime) / 1000, 0.05);
+      const timeSec = now / 1000;
       lastTime = now;
 
       const rect = canvas.getBoundingClientRect();
@@ -345,46 +492,83 @@ export default function DashboardBannerGame({ userId }) {
       const groundY = h - 22;
       const s = simRef.current;
 
-      // Sky gradient matching Meowvement banner
-      const grad = ctx.createLinearGradient(0, 0, 0, h);
-      grad.addColorStop(0, '#F6EFE0');
-      grad.addColorStop(1, '#EFE4CE');
+      // Lazy-initialize clouds across full width so they drift smoothly and wrap
+      if (!s.clouds && w > 0) {
+        s.clouds = [
+          { x: w * 0.14, y: 24, scale: 0.92, speed: 15 },
+          { x: w * 0.41, y: 17, scale: 0.72, speed: 10 },
+          { x: w * 0.68, y: 27, scale: 1.05, speed: 18 },
+          { x: w * 0.91, y: 20, scale: 0.82, speed: 12 },
+        ];
+      }
+
+      // Warm sunlit sky gradient
+      const grad = ctx.createLinearGradient(0, 0, 0, groundY);
+      grad.addColorStop(0, '#F9F2E2');
+      grad.addColorStop(1, '#F1E4CA');
       ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
+      ctx.fillRect(0, 0, w, groundY);
 
-      // Update & draw clouds
-      s.cloudOffset = (s.cloudOffset + (mode === 'playing' ? 24 : 10) * dt) % (w + 140);
-      drawCloud(w * 0.18 - s.cloudOffset * 0.4 + 60, 26, 0.9);
-      drawCloud(w * 0.62 - s.cloudOffset * 0.3 + 90, 22, 1.05);
+      drawSun(w);
 
-      // Ground strip
-      ctx.fillStyle = '#DFD1B5';
-      ctx.fillRect(0, groundY, w, h - groundY);
-      ctx.strokeStyle = '#C7B695';
-      ctx.lineWidth = 1.5;
+      // Update & draw moving clouds in all modes
+      if (s.clouds) {
+        const speedMult = mode === 'playing' ? 1.65 : 1;
+        s.clouds.forEach((c) => {
+          c.x -= c.speed * speedMult * dt;
+          if (c.x < -60) c.x = w + 60;
+          drawCloud(c.x, c.y, c.scale);
+        });
+      }
+
+      // Rolling background hills
+      drawHills(w, groundY, s.hillOffset);
+
+      // Layered grass-verge + warm sidewalk path
+      ctx.fillStyle = '#A9BE8C';
+      ctx.fillRect(0, groundY, w, 4);
+
+      ctx.fillStyle = '#E2D4B7';
+      ctx.fillRect(0, groundY + 4, w, h - groundY - 4);
+
+      ctx.strokeStyle = '#6B5D4D';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(0, groundY);
       ctx.lineTo(w, groundY);
       ctx.stroke();
 
       if (mode === 'idle') {
-        // Serene Meowvement banner illustration
-        drawTree(w * 0.34, groundY);
-        drawHouse(w * 0.52, groundY);
-        drawTree(w * 0.68, groundY);
-        drawFlower(w * 0.24, groundY, '#E6A83A');
-        drawFlower(w * 0.44, groundY, '#E07A5F');
-        drawFlower(w * 0.77, groundY, '#E6A83A');
+        // Cozy Meowvement neighborhood scene
+        drawBush(w * 0.28, groundY, 0.85, 0.9);
+        drawTree(w * 0.35, groundY, 1);
+        drawHouse(w * 0.52, groundY, 1);
+        drawBush(w * 0.62, groundY, 0.95, 0.95);
+        drawTree(w * 0.69, groundY, 1);
+        drawFlower(w * 0.22, groundY, '#E6A83A');
+        drawFlower(w * 0.45, groundY, '#E07A5F');
+        drawFlower(w * 0.78, groundY, '#E6A83A');
+
+        // Subtle sidewalk stones
+        ctx.fillStyle = '#C7B695';
+        for (let gx = 16; gx < w; gx += 46) {
+          ctx.fillRect(gx, groundY + 10, 8, 2);
+          ctx.fillRect(gx + 20, groundY + 15, 5, 2);
+        }
 
         s.runFrame += dt * 6;
-        drawCat(Math.min(w * 0.38, 260), groundY, s.runFrame, false);
+        drawCat(Math.min(w * 0.39, 270), groundY, 0, s.runFrame, false);
       } else {
         if (mode === 'playing') {
-          // Physics & speed ramp
           s.speed = Math.min(460, s.speed + dt * 7);
           s.score += dt * 14;
           const displayScore = Math.floor(s.score);
           setScore(displayScore);
+
+          // Parallax background scroll
+          s.hillOffset += s.speed * 0.14 * dt;
+          s.sceneryOffset += s.speed * 0.38 * dt;
+          s.groundOffset = (s.groundOffset + s.speed * dt) % 44;
 
           // Check 100-point tip milestone
           const milestone = Math.floor(displayScore / 100);
@@ -393,7 +577,7 @@ export default function DashboardBannerGame({ userId }) {
             setActiveTip(CARE_TIPS[(milestone - 1) % CARE_TIPS.length]);
           }
 
-          // Cat vertical physics
+          // Cat jump physics
           if (!s.isGrounded) {
             s.catVy -= 1280 * dt;
             s.catY += s.catVy * dt;
@@ -405,9 +589,6 @@ export default function DashboardBannerGame({ userId }) {
           } else {
             s.runFrame += dt * (s.speed / 22);
           }
-
-          // Scroll ground ticks
-          s.groundOffset = (s.groundOffset + s.speed * dt) % 40;
 
           // Spawn obstacles
           s.nextObstacleIn -= dt;
@@ -429,12 +610,12 @@ export default function DashboardBannerGame({ userId }) {
           if (s.nextTreatIn <= 0) {
             s.treats.push({
               x: w + 30,
-              y: groundY - (34 + Math.random() * 26),
+              y: groundY - (35 + Math.random() * 25),
             });
             s.nextTreatIn = 1.8 + Math.random() * 1.4;
           }
 
-          // Move obstacles & check collisions
+          // Collision detection
           const catX = 68;
           const catBottom = groundY - s.catY;
           const catBox = {
@@ -475,7 +656,7 @@ export default function DashboardBannerGame({ userId }) {
             }
           }
 
-          // Move treats & check pickup
+          // Treat collection
           s.treats.forEach((t) => {
             t.x -= s.speed * dt;
           });
@@ -498,17 +679,26 @@ export default function DashboardBannerGame({ userId }) {
           s.popups = s.popups.filter((p) => p.alpha > 0);
         }
 
-        // Draw scrolling ground pebbles
-        ctx.fillStyle = '#B8A684';
-        for (let gx = -s.groundOffset; gx < w; gx += 40) {
-          ctx.fillRect(gx + 10, groundY + 7, 6, 2);
-          ctx.fillRect(gx + 26, groundY + 13, 4, 2);
+        // Soft parallax neighborhood props behind gameplay
+        const propSpan = 340;
+        const propStart = -((s.sceneryOffset % propSpan) + propSpan);
+        for (let px = propStart; px <= w + propSpan; px += propSpan) {
+          drawTree(px + 60, groundY, 0.45);
+          drawBush(px + 135, groundY, 0.85, 0.45);
+          drawHouse(px + 210, groundY, 0.45);
         }
 
-        // Draw treats, obstacles, popups, and cat
-        s.treats.forEach(drawTreat);
+        // Scrolling sidewalk pebbles
+        ctx.fillStyle = '#BBA987';
+        for (let gx = -s.groundOffset; gx < w; gx += 44) {
+          ctx.fillRect(gx + 10, groundY + 9, 7, 2);
+          ctx.fillRect(gx + 28, groundY + 15, 5, 2);
+        }
+
+        // Foreground treats, obstacles, cat, and popups
+        s.treats.forEach((t) => drawTreat(t, timeSec));
         s.obstacles.forEach((obs) => drawObstacle(obs, groundY));
-        drawCat(68, groundY - s.catY, s.runFrame, !s.isGrounded);
+        drawCat(68, groundY, s.catY, s.runFrame, !s.isGrounded);
 
         s.popups.forEach((p) => {
           ctx.fillStyle = `rgba(180, 83, 9, ${p.alpha})`;
@@ -542,7 +732,7 @@ export default function DashboardBannerGame({ userId }) {
       style={{
         position: 'relative',
         width: '100%',
-        height: 138,
+        height: 142,
         borderRadius: 16,
         overflow: 'hidden',
         border: '1px solid var(--border)',
@@ -559,7 +749,7 @@ export default function DashboardBannerGame({ userId }) {
         aria-label="Meowvement Stray Dash mini-game banner"
       />
 
-      {/* Idle State Overlay: Clean Play Trigger */}
+      {/* Idle State Overlay */}
       {mode === 'idle' && (
         <div
           style={{
@@ -574,7 +764,7 @@ export default function DashboardBannerGame({ userId }) {
           {bestScore > 0 && (
             <span
               style={{
-                background: 'rgba(255, 253, 249, 0.9)',
+                background: 'rgba(255, 253, 249, 0.92)',
                 border: '1px solid var(--border)',
                 borderRadius: 999,
                 padding: '4px 10px',
@@ -611,77 +801,75 @@ export default function DashboardBannerGame({ userId }) {
 
       {/* Active Gameplay HUD */}
       {mode === 'playing' && (
-        <>
-          <div
+        <div
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: 12,
+            right: 12,
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+            pointerEvents: 'none',
+          }}
+        >
+          <span
             style={{
-              position: 'absolute',
-              top: 8,
-              left: 12,
-              right: 12,
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 8,
-              pointerEvents: 'none',
+              background: 'rgba(255, 253, 249, 0.9)',
+              border: '1px solid var(--border)',
+              borderRadius: 999,
+              padding: '3px 10px',
+              fontSize: 11,
+              fontWeight: 600,
+              color: '#4A3F35',
+              maxWidth: '62%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
             }}
           >
+            {activeTip || 'Tap screen or press Space to jump'}
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6, pointerEvents: 'auto' }}>
             <span
               style={{
-                background: 'rgba(255, 253, 249, 0.88)',
-                border: '1px solid var(--border)',
+                background: '#231E1B',
+                color: '#F6D388',
                 borderRadius: 999,
                 padding: '3px 10px',
-                fontSize: 11,
-                fontWeight: 600,
-                color: '#4A3F35',
-                maxWidth: '62%',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
+                fontSize: 11.5,
+                fontWeight: 700,
+                fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {activeTip || 'Tap screen or press Space to jump'}
+              {String(score).padStart(4, '0')}
             </span>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, pointerEvents: 'auto' }}>
-              <span
-                style={{
-                  background: '#231E1B',
-                  color: '#F6D388',
-                  borderRadius: 999,
-                  padding: '3px 10px',
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  fontVariantNumeric: 'tabular-nums',
-                }}
-              >
-                {String(score).padStart(4, '0')}
-              </span>
-              <button
-                type="button"
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setMode('idle');
-                }}
-                aria-label="Exit mini-game"
-                style={{
-                  background: 'rgba(255, 253, 249, 0.92)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 999,
-                  width: 24,
-                  height: 24,
-                  lineHeight: 1,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  color: '#231E1B',
-                }}
-              >
-                &times;
-              </button>
-            </div>
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMode('idle');
+              }}
+              aria-label="Exit mini-game"
+              style={{
+                background: 'rgba(255, 253, 249, 0.92)',
+                border: '1px solid var(--border)',
+                borderRadius: 999,
+                width: 24,
+                height: 24,
+                lineHeight: 1,
+                fontWeight: 700,
+                cursor: 'pointer',
+                color: '#231E1B',
+              }}
+            >
+              &times;
+            </button>
           </div>
-        </>
+        </div>
       )}
 
       {/* Game Over Overlay */}
@@ -691,7 +879,8 @@ export default function DashboardBannerGame({ userId }) {
           style={{
             position: 'absolute',
             inset: 0,
-            background: 'rgba(35, 30, 27, 0.52)',
+            background: 'rgba(35, 30, 27, 0.28)',
+            backdropFilter: 'blur(2px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -702,10 +891,10 @@ export default function DashboardBannerGame({ userId }) {
             style={{
               background: '#FFFDF9',
               border: '1.5px solid #E6A83A',
-              borderRadius: 12,
-              padding: '10px 16px',
+              borderRadius: 14,
+              padding: '10px 18px',
               textAlign: 'center',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.22)',
+              boxShadow: '0 8px 24px rgba(35, 30, 27, 0.18)',
             }}
           >
             <div style={{ fontWeight: 800, fontSize: 14, color: '#231E1B' }}>
