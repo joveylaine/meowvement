@@ -60,6 +60,7 @@ export default function DashboardBannerGame({ userId }) {
     s.catVy = 0;
     s.isGrounded = true;
     s.runFrame = 0;
+    s.sceneryOffset = 380;
     s.speed = 250;
     s.score = 0;
     s.nextObstacleIn = 0.9;
@@ -179,7 +180,7 @@ export default function DashboardBannerGame({ userId }) {
       const sunX = Math.max(64, w * 0.12);
       const sunY = 30;
       const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 34);
-      glow.addColorStop(0, 'rgba(246, 196, 83, 0.55)');
+      glow.addColorStop(0, 'rgba(246, 196, 83, 0.52)');
       glow.addColorStop(1, 'rgba(246, 196, 83, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
@@ -197,7 +198,6 @@ export default function DashboardBannerGame({ userId }) {
       ctx.translate(x, y);
       ctx.scale(scale, scale);
 
-      // Soft warm under-shadow
       ctx.fillStyle = '#E8DEC8';
       ctx.beginPath();
       ctx.arc(-12, 4, 11, 0, Math.PI * 2);
@@ -205,7 +205,6 @@ export default function DashboardBannerGame({ userId }) {
       ctx.arc(17, 4, 11, 0, Math.PI * 2);
       ctx.fill();
 
-      // Fluffy cream-white cloud puffs
       ctx.fillStyle = '#FFFDF9';
       ctx.beginPath();
       ctx.arc(-13, 1, 11, 0, Math.PI * 2);
@@ -218,85 +217,122 @@ export default function DashboardBannerGame({ userId }) {
     };
 
     const drawHills = (w, groundY, offset) => {
-      ctx.fillStyle = '#E7DEC8';
+      ctx.fillStyle = '#E6DCC6';
       ctx.beginPath();
       ctx.moveTo(0, groundY);
-      const span = 240;
+      const span = 260;
       const startX = -((offset % span) + span);
       for (let x = startX; x <= w + span; x += span) {
-        ctx.quadraticCurveTo(x + span * 0.25, groundY - 26, x + span * 0.5, groundY - 12);
-        ctx.quadraticCurveTo(x + span * 0.75, groundY + 2, x + span, groundY - 14);
+        ctx.quadraticCurveTo(x + span * 0.25, groundY - 24, x + span * 0.5, groundY - 11);
+        ctx.quadraticCurveTo(x + span * 0.75, groundY + 2, x + span, groundY - 13);
       }
       ctx.lineTo(w, groundY);
       ctx.closePath();
       ctx.fill();
     };
 
-    const drawBush = (x, groundY, scale = 1, alpha = 1) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#97B07C';
+    const drawBush = (x, groundY, scale = 1) => {
+      ctx.fillStyle = '#A9BC8E';
       ctx.beginPath();
-      ctx.arc(x - 8 * scale, groundY - 6 * scale, 8 * scale, 0, Math.PI * 2);
-      ctx.arc(x, groundY - 10 * scale, 10 * scale, 0, Math.PI * 2);
-      ctx.arc(x + 9 * scale, groundY - 6 * scale, 7.5 * scale, 0, Math.PI * 2);
+      ctx.arc(x - 8 * scale, groundY - 5 * scale, 7.5 * scale, 0, Math.PI * 2);
+      ctx.arc(x, groundY - 9 * scale, 9.5 * scale, 0, Math.PI * 2);
+      ctx.arc(x + 9 * scale, groundY - 5 * scale, 7 * scale, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     };
 
-    const drawTree = (x, groundY, alpha = 1) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#856242';
-      ctx.fillRect(x - 3, groundY - 24, 6, 24);
+    const drawFence = (x, groundY) => {
+      ctx.strokeStyle = '#9C8767';
+      ctx.fillStyle = '#DFC9A4';
+      ctx.lineWidth = 1.1;
+      // Horizontal rails
+      ctx.fillRect(x, groundY - 12, 46, 2.5);
+      ctx.fillRect(x, groundY - 6, 46, 2.5);
+      // Vertical pickets
+      for (let i = 0; i <= 4; i++) {
+        const px = x + i * 10.5;
+        ctx.fillRect(px, groundY - 16, 4, 16);
+        ctx.strokeRect(px, groundY - 16, 4, 16);
+      }
+    };
 
-      ctx.fillStyle = '#8CA872';
-      ctx.beginPath();
-      ctx.arc(x, groundY - 30, 14, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#A3BE88';
-      ctx.beginPath();
-      ctx.arc(x - 4, groundY - 33, 8, 0, Math.PI * 2);
-      ctx.fill();
-
+    // Storybook lollipop tree matching Meowvement's original banner illustration
+    const drawTree = (x, groundY) => {
+      ctx.fillStyle = '#A3B68A';
       ctx.strokeStyle = '#3B322C';
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      ctx.arc(x, groundY - 30, 14, 0, Math.PI * 2);
+      ctx.arc(x, groundY - 31, 14, 0, Math.PI * 2);
+      ctx.fill();
       ctx.stroke();
-      ctx.restore();
+
+      // Trunk extending into canopy with tiny branch
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x, groundY);
+      ctx.lineTo(x, groundY - 26);
+      ctx.moveTo(x, groundY - 21);
+      ctx.lineTo(x + 4, groundY - 24);
+      ctx.stroke();
     };
 
-    const drawHouse = (x, groundY, alpha = 1) => {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#FFFDF9';
+    // Cozy flat-line storybook house matching Meowvement's warm palette
+    const drawHouse = (x, groundY) => {
+      const w = 56;
+      const h = 35;
+      const topY = groundY - h;
+
+      // Sandstone walls
+      ctx.fillStyle = '#E4D0AE';
       ctx.strokeStyle = '#3B322C';
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(x, groundY - 38, 46, 38);
-      ctx.strokeRect(x, groundY - 38, 46, 38);
+      ctx.lineWidth = 1.4;
+      ctx.lineJoin = 'round';
+      ctx.fillRect(x, topY, w, h);
+      ctx.strokeRect(x, topY, w, h);
 
-      ctx.fillStyle = '#C97B53';
-      ctx.fillRect(x + 31, groundY - 54, 7, 14);
-      ctx.strokeRect(x + 31, groundY - 54, 7, 14);
-
-      ctx.fillStyle = '#3B322C';
+      // Overhanging pitched roof in muted cedar-taupe
+      ctx.fillStyle = '#B39268';
       ctx.beginPath();
-      ctx.moveTo(x - 5, groundY - 38);
-      ctx.lineTo(x + 23, groundY - 58);
-      ctx.lineTo(x + 51, groundY - 38);
+      ctx.moveTo(x - 6, topY);
+      ctx.lineTo(x + w / 2, topY - 19);
+      ctx.lineTo(x + w + 6, topY);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
 
-      ctx.fillStyle = '#FBE3A1';
-      ctx.fillRect(x + 8, groundY - 28, 10, 10);
-      ctx.strokeRect(x + 8, groundY - 28, 10, 10);
+      // Left & Right 4-pane windows
+      const drawPaneWindow = (wx, wy) => {
+        const size = 11;
+        ctx.fillStyle = '#FAF4E8';
+        ctx.lineWidth = 1.1;
+        ctx.fillRect(wx, wy, size, size);
+        ctx.strokeRect(wx, wy, size, size);
 
-      ctx.fillStyle = '#E6A83A';
-      ctx.fillRect(x + 24, groundY - 21, 13, 21);
-      ctx.strokeRect(x + 24, groundY - 21, 13, 21);
-      ctx.restore();
+        ctx.beginPath();
+        ctx.moveTo(wx + size / 2, wy);
+        ctx.lineTo(wx + size / 2, wy + size);
+        ctx.moveTo(wx, wy + size / 2);
+        ctx.lineTo(wx + size, wy + size / 2);
+        ctx.stroke();
+      };
+
+      drawPaneWindow(x + 7, topY + 10);
+      drawPaneWindow(x + 38, topY + 10);
+
+      // Centered wooden door
+      const dw = 12;
+      const dh = 21;
+      const dx = x + (w - dw) / 2;
+      const dy = groundY - dh;
+      ctx.fillStyle = '#C98A42';
+      ctx.lineWidth = 1.2;
+      ctx.fillRect(dx, dy, dw, dh);
+      ctx.strokeRect(dx, dy, dw, dh);
+
+      // Tiny doorknob
+      ctx.fillStyle = '#3B322C';
+      ctx.beginPath();
+      ctx.arc(dx + 9.2, dy + 11, 1, 0, Math.PI * 2);
+      ctx.fill();
     };
 
     const drawFlower = (x, groundY, color) => {
@@ -556,13 +592,13 @@ export default function DashboardBannerGame({ userId }) {
       ctx.stroke();
 
       if (mode === 'idle') {
-        drawBush(w * 0.28, groundY, 0.85, 0.9);
-        drawTree(w * 0.35, groundY, 1);
-        drawHouse(w * 0.52, groundY, 1);
-        drawBush(w * 0.62, groundY, 0.95, 0.95);
-        drawTree(w * 0.69, groundY, 1);
+        drawBush(w * 0.27, groundY, 0.85);
+        drawTree(w * 0.34, groundY);
+        drawHouse(w * 0.51, groundY);
+        drawBush(w * 0.63, groundY, 0.9);
+        drawTree(w * 0.70, groundY);
         drawFlower(w * 0.22, groundY, '#E6A83A');
-        drawFlower(w * 0.45, groundY, '#E07A5F');
+        drawFlower(w * 0.44, groundY, '#E07A5F');
         drawFlower(w * 0.78, groundY, '#E6A83A');
 
         ctx.fillStyle = '#C7B695';
@@ -581,7 +617,7 @@ export default function DashboardBannerGame({ userId }) {
           setScore(displayScore);
 
           s.hillOffset += s.speed * 0.14 * dt;
-          s.sceneryOffset += s.speed * 0.38 * dt;
+          s.sceneryOffset += s.speed * 0.34 * dt;
           s.groundOffset = (s.groundOffset + s.speed * dt) % 44;
 
           const milestone = Math.floor(displayScore / 100);
@@ -686,12 +722,17 @@ export default function DashboardBannerGame({ userId }) {
           s.popups = s.popups.filter((p) => p.alpha > 0);
         }
 
-        const propSpan = 340;
+        // Wide neighborhood loop (1 house every 920px so it never feels crowded or repeated)
+        const propSpan = 920;
         const propStart = -((s.sceneryOffset % propSpan) + propSpan);
         for (let px = propStart; px <= w + propSpan; px += propSpan) {
-          drawTree(px + 60, groundY, 0.45);
-          drawBush(px + 135, groundY, 0.85, 0.45);
-          drawHouse(px + 210, groundY, 0.45);
+          drawTree(px + 90, groundY);
+          drawBush(px + 150, groundY, 0.85);
+          drawHouse(px + 210, groundY);
+          drawFence(px + 280, groundY);
+          drawTree(px + 470, groundY);
+          drawBush(px + 650, groundY, 0.9);
+          drawTree(px + 720, groundY);
         }
 
         ctx.fillStyle = '#BBA987';
