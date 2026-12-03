@@ -48,9 +48,29 @@ export default function Register() {
 
         {error && <p className="error">{error}</p>}
 
-        <input name="full_name" placeholder="Full name" value={form.full_name} onChange={handleChange} required />
-        <input name="email" type="email" placeholder="Email (for 6-digit verification)" value={form.email} onChange={handleChange} required />
-        <input name="password" type="password" placeholder="Password (min 8 characters)" value={form.password} onChange={handleChange} required />
+        <input
+          name="full_name"
+          placeholder="Full name"
+          value={form.full_name}
+          onChange={handleChange}
+          required
+        />
+        <input
+          name="email"
+          type="email"
+          placeholder="Email (for 6-digit verification)"
+          value={form.email}
+          onChange={handleChange}
+          required
+        />
+        <input
+          name="password"
+          type="password"
+          placeholder="Password (min 8 characters)"
+          value={form.password}
+          onChange={handleChange}
+          required
+        />
         <input
           name="contact_number"
           type="tel"
@@ -59,7 +79,12 @@ export default function Register() {
           onChange={handleChange}
           required
         />
-        <input name="address" placeholder="Address" value={form.address} onChange={handleChange} />
+        <input
+          name="address"
+          placeholder="Address"
+          value={form.address}
+          onChange={handleChange}
+        />
         <label className="checkbox">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>

@@ -23,7 +23,7 @@ function checkProfile(b) {
 router.get('/me', verifyToken, async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT id, full_name, email, contact_number, address, role,
+      `SELECT id, full_name, email, contact_number, address, role, avatar_id,
               DATE_FORMAT(created_at, '%Y-%m-%d') AS member_since
        FROM users WHERE id = ?`,
       [req.user.id]
@@ -36,19 +36,43 @@ router.get('/me', verifyToken, async (req, res) => {
   }
 });
 
+router.patch('/me/avatar', verifyToken, async (req, res) => {
+  const avatarId = String(req.body.avatar_id || '').trim();
+  if (!avatarId || avatarId.length > 50) {
+    return res.status(400).json({ message: 'Invalid avatar selection' });
+  }
+
+  try {
+    await db.query('UPDATE users SET avatar_id = ? WHERE id = ?', [avatarId, req.user.id]);
+    res.json({ message: 'Avatar updated', avatar_id: avatarId });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Server error' });
+  }
+});
+
 router.put('/me', verifyToken, async (req, res) => {
   const b = req.body;
   const problem = checkProfile(b);
   if (problem) return res.status(400).json({ message: problem });
 
   try {
-    await db.query(
-      'UPDATE users SET full_name = ?, contact_number = ?, address = ? WHERE id = ?',
-      [b.full_name.trim(), b.contact_number ? b.contact_number.trim() : null,
-       b.address ? b.address.trim() : null, req.user.id]
-    );
+    const avatarId = b.avatar_id ? String(b.avatar_id).trim() : null;
+    if (avatarId) {
+      await db.query(
+        'UPDATE users SET full_name = ?, contact_number = ?, address = ?, avatar_id = ? WHERE id = ?',
+        [b.full_name.trim(), b.contact_number ? b.contact_number.trim() : null,
+         b.address ? b.address.trim() : null, avatarId, req.user.id]
+      );
+    } else {
+      await db.query(
+        'UPDATE users SET full_name = ?, contact_number = ?, address = ? WHERE id = ?',
+        [b.full_name.trim(), b.contact_number ? b.contact_number.trim() : null,
+         b.address ? b.address.trim() : null, req.user.id]
+      );
+    }
     await logActivity(req, req.user.id, 'Updated profile', 'Users', 'Updated own profile');
-    res.json({ message: 'Profile updated', full_name: b.full_name.trim() });
+    res.json({ message: 'Profile updated', full_name: b.full_name.trim(), avatar_id: avatarId });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
@@ -87,7 +111,7 @@ router.patch('/me/password', verifyToken, async (req, res) => {
 router.get('/', verifyToken, requireAdmin, async (req, res) => {
   const { search = '', role = '' } = req.query;
 
-  let sql = `SELECT id, full_name, email, contact_number, address, role,
+  let sql = `SELECT id, full_name, email, contact_number, address, role, avatar_id,
                     DATE_FORMAT(created_at, '%Y-%m-%d') AS registered
              FROM users WHERE 1=1`;
   const params = [];

@@ -2,47 +2,47 @@ const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const nodemailer = require('nodemailer');
 const db = require('../db');
 const logActivity = require('../utils/logActivity');
 const validateMobileNumber = require('../utils/validatePhone');
 
 const router = express.Router();
 
+const transporter = nodemailer.createTransport({
+  service: 'gmail',
+  auth: {
+    user: process.env.EMAIL_USER,
+    pass: (process.env.EMAIL_PASS || '').replace(/\s+/g, ''),
+  },
+});
+
 async function sendOtpEmail(email, fullName, otp) {
-  const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
-    method: 'POST',
-    headers: {
-      'api-key': process.env.BREVO_API_KEY,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
-    body: JSON.stringify({
-      sender: { name: 'Meowvement', email: process.env.BREVO_SENDER_EMAIL },
-      to: [{ email, name: fullName }],
+  try {
+    await transporter.sendMail({
+      from: `"Meowvement" <${process.env.EMAIL_USER}>`,
+      to: email,
       subject: `${otp} is your Meowvement verification code`,
-      htmlContent: `
+      html: `
         <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; background: #FFFDF8; border: 1px solid #EDE3D2; border-radius: 14px;">
           <h2 style="margin-top: 0; color: #222;">Verify Your Email</h2>
           <p style="color: #555; line-height: 1.5;">Hi ${fullName},</p>
-          <p style="color: #555; line-height: 1.5;">Enter this 6-digit code to activate your Meowvement account (valid for 10 minutes):</p>
+          <p style="color: #555; line-height: 1.5;">Enter this 6-digit code to complete your Meowvement registration (valid for 10 minutes):</p>
           <div style="margin: 22px 0; padding: 14px 20px; background: #FFF4DC; border: 1px solid #E8A93A; border-radius: 10px; text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 6px; color: #1E1C1A;">
             ${otp}
           </div>
           <p style="color: #888; font-size: 12.5px;">If you did not sign up for Meowvement, you can safely ignore this email.</p>
         </div>
       `,
-      textContent: `Hi ${fullName}, your Meowvement verification code is ${otp} (valid for 10 minutes).`,
-    }),
-  });
-
-  if (!brevoRes.ok) {
-    const errBody = await brevoRes.text();
-    console.error('Brevo OTP error:', errBody);
+      text: `Hi ${fullName}, your Meowvement verification code is ${otp} (valid for 10 minutes).`,
+    });
+  } catch (err) {
+    console.error('Nodemailer OTP error:', err);
     throw new Error('Failed to send verification email');
   }
 }
 
-// REGISTER (creates unverified client + sends 6-digit OTP)
+// 1. REGISTER (stores in pending_registrations + emails 6-digit OTP; does NOT create user yet)
 router.post('/register', async (req, res) => {
   const { full_name, email, password, contact_number, address, agreed } = req.body;
 
@@ -63,44 +63,33 @@ router.post('/register', async (req, res) => {
 
   try {
     const cleanEmail = email.trim().toLowerCase();
-    const [existing] = await db.query(
-      'SELECT id, is_verified FROM users WHERE email = ?',
-      [cleanEmail]
-    );
 
-    const otp = String(crypto.randomInt(100000, 1000000));
-    const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    if (existing.length > 0) {
-      if (existing[0].is_verified === 1) {
-        return res.status(409).json({ message: 'Email is already registered' });
-      }
-      // Refresh unverified pending account and resend new OTP
-      await db.query(
-        `UPDATE users
-         SET full_name = ?, password = ?, contact_number = ?, address = ?, agreed_terms_at = NOW(),
-             verify_otp = ?, verify_otp_expires = DATE_ADD(NOW(), INTERVAL 10 MINUTE)
-         WHERE id = ?`,
-        [full_name.trim(), hashedPassword, phoneCheck.normalized, address || null, hashedOtp, existing[0].id]
-      );
-      await sendOtpEmail(cleanEmail, full_name.trim(), otp);
-      return res.status(200).json({
-        message: 'Verification code sent! Check your email inbox.',
-        email: cleanEmail,
-      });
+    // Block if email is already an active user
+    const [existingEmail] = await db.query('SELECT id FROM users WHERE email = ?', [cleanEmail]);
+    if (existingEmail.length > 0) {
+      return res.status(409).json({ message: 'Email is already registered' });
     }
 
-    const [result] = await db.query(
-      `INSERT INTO users
-       (full_name, email, password, contact_number, address, role, agreed_terms_at, is_verified, verify_otp, verify_otp_expires)
-       VALUES (?, ?, ?, ?, ?, 'client', NOW(), 0, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))`,
-      [full_name.trim(), cleanEmail, hashedPassword, phoneCheck.normalized, address || null, hashedOtp]
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    await db.query(
+      `INSERT INTO pending_registrations
+       (full_name, email, password, contact_number, address, otp_hash, expires_at)
+       VALUES (?, ?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))
+       ON DUPLICATE KEY UPDATE
+         full_name = VALUES(full_name),
+         password = VALUES(password),
+         contact_number = VALUES(contact_number),
+         address = VALUES(address),
+         otp_hash = VALUES(otp_hash),
+         expires_at = VALUES(expires_at)`,
+      [full_name.trim(), cleanEmail, hashedPassword, phoneCheck.normalized, address || null, otpHash]
     );
 
     await sendOtpEmail(cleanEmail, full_name.trim(), otp);
-    await logActivity(req, result.insertId, 'Registered', 'Users', `Pending OTP verification: ${cleanEmail}`);
-    res.status(201).json({
+    res.status(200).json({
       message: 'Verification code sent! Check your email inbox.',
       email: cleanEmail,
     });
@@ -110,7 +99,7 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// VERIFY 6-DIGIT OTP
+// 2. VERIFY 6-DIGIT OTP (creates the actual account in users ONLY after valid OTP)
 router.post('/verify-otp', async (req, res) => {
   const { email, otp } = req.body;
   if (!email || !otp) {
@@ -118,32 +107,43 @@ router.post('/verify-otp', async (req, res) => {
   }
 
   try {
-    const hashedOtp = crypto.createHash('sha256').update(String(otp).trim()).digest('hex');
-    const [rows] = await db.query(
-      `SELECT id, full_name, email FROM users
-       WHERE email = ? AND verify_otp = ? AND verify_otp_expires > NOW()`,
-      [email.trim().toLowerCase(), hashedOtp]
-    );
-    const user = rows[0];
+    const cleanEmail = email.trim().toLowerCase();
+    const otpHash = crypto.createHash('sha256').update(String(otp).trim()).digest('hex');
 
-    if (!user) {
+    const [rows] = await db.query(
+      'SELECT * FROM pending_registrations WHERE email = ? AND otp_hash = ? AND expires_at > NOW()',
+      [cleanEmail, otpHash]
+    );
+    const pending = rows[0];
+
+    if (!pending) {
       return res.status(400).json({ message: 'Invalid or expired 6-digit code' });
     }
 
-    await db.query(
-      'UPDATE users SET is_verified = 1, verify_otp = NULL, verify_otp_expires = NULL WHERE id = ?',
-      [user.id]
+    // Re-check uniqueness before final creation
+    const [dupEmail] = await db.query('SELECT id FROM users WHERE email = ?', [pending.email]);
+    if (dupEmail.length > 0) {
+      await db.query('DELETE FROM pending_registrations WHERE id = ?', [pending.id]);
+      return res.status(409).json({ message: 'Email is already registered. Please log in.' });
+    }
+
+    const [result] = await db.query(
+      `INSERT INTO users (full_name, email, password, contact_number, address, role, agreed_terms_at, is_verified)
+       VALUES (?, ?, ?, ?, ?, 'client', NOW(), 1)`,
+      [pending.full_name, pending.email, pending.password, pending.contact_number, pending.address]
     );
 
-    await logActivity(req, user.id, 'Email Verified', 'Users', `${user.email} verified account via OTP`);
-    res.json({ message: 'Email verified! Your account is now active.' });
+    await db.query('DELETE FROM pending_registrations WHERE id = ?', [pending.id]);
+    await logActivity(req, result.insertId, 'Registered', 'Users', `Verified & registered: ${pending.email}`);
+
+    res.status(201).json({ message: 'Email verified! Your account has been created.' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Server error' });
   }
 });
 
-// RESEND 6-DIGIT OTP
+// 3. RESEND 6-DIGIT OTP
 router.post('/resend-otp', async (req, res) => {
   const { email } = req.body;
   if (!email) {
@@ -153,27 +153,28 @@ router.post('/resend-otp', async (req, res) => {
   try {
     const cleanEmail = email.trim().toLowerCase();
     const [rows] = await db.query(
-      'SELECT id, full_name, email, is_verified FROM users WHERE email = ?',
+      'SELECT id, full_name, email FROM pending_registrations WHERE email = ?',
       [cleanEmail]
     );
-    const user = rows[0];
+    const pending = rows[0];
 
-    if (!user) {
-      return res.status(404).json({ message: 'No account found with that email' });
-    }
-    if (user.is_verified === 1) {
-      return res.status(400).json({ message: 'This email is already verified. Please log in.' });
+    if (!pending) {
+      const [activeUser] = await db.query('SELECT id FROM users WHERE email = ?', [cleanEmail]);
+      if (activeUser.length > 0) {
+        return res.status(400).json({ message: 'This email is already verified. Please log in.' });
+      }
+      return res.status(404).json({ message: 'No pending registration found. Please register again.' });
     }
 
     const otp = String(crypto.randomInt(100000, 1000000));
-    const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
+    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
 
     await db.query(
-      'UPDATE users SET verify_otp = ?, verify_otp_expires = DATE_ADD(NOW(), INTERVAL 10 MINUTE) WHERE id = ?',
-      [hashedOtp, user.id]
+      'UPDATE pending_registrations SET otp_hash = ?, expires_at = DATE_ADD(NOW(), INTERVAL 10 MINUTE) WHERE id = ?',
+      [otpHash, pending.id]
     );
 
-    await sendOtpEmail(user.email, user.full_name, otp);
+    await sendOtpEmail(pending.email, pending.full_name, otp);
     res.json({ message: 'A new 6-digit code has been sent to your email.' });
   } catch (err) {
     console.error(err);
@@ -181,7 +182,7 @@ router.post('/resend-otp', async (req, res) => {
   }
 });
 
-// LOGIN (blocks unverified accounts)
+// 4. LOGIN
 router.post('/login', async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
@@ -189,18 +190,27 @@ router.post('/login', async (req, res) => {
   }
 
   try {
-    const [rows] = await db.query('SELECT * FROM users WHERE email = ?', [email.trim()]);
+    const cleanEmail = email.trim().toLowerCase();
+    const [rows] = await db.query('SELECT * FROM users WHERE email = ?', [cleanEmail]);
     const user = rows[0];
-    if (!user || !(await bcrypt.compare(password, user.password))) {
+
+    if (!user) {
+      const [pendingRows] = await db.query(
+        'SELECT email FROM pending_registrations WHERE email = ?',
+        [cleanEmail]
+      );
+      if (pendingRows.length > 0) {
+        return res.status(403).json({
+          message: 'Please verify your email with the 6-digit code first.',
+          needsVerification: true,
+          email: cleanEmail,
+        });
+      }
       return res.status(401).json({ message: 'Wrong email or password' });
     }
 
-    if (user.is_verified === 0) {
-      return res.status(403).json({
-        message: 'Please verify your email with the 6-digit code first.',
-        needsVerification: true,
-        email: user.email,
-      });
+    if (!(await bcrypt.compare(password, user.password))) {
+      return res.status(401).json({ message: 'Wrong email or password' });
     }
 
     const token = jwt.sign(
@@ -220,7 +230,7 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// FORGOT PASSWORD (sends reset link via Brevo)
+// 5. FORGOT PASSWORD (sends reset link via Gmail / Nodemailer)
 router.post('/forgot-password', async (req, res) => {
   const { email } = req.body;
   if (!email) {
@@ -249,18 +259,12 @@ router.post('/forgot-password', async (req, res) => {
     const clientUrl = (process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, '');
     const resetLink = `${clientUrl}/reset-password/${rawToken}`;
 
-    const brevoRes = await fetch('https://api.brevo.com/v3/smtp/email', {
-      method: 'POST',
-      headers: {
-        'api-key': process.env.BREVO_API_KEY,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        sender: { name: 'Meowvement', email: process.env.BREVO_SENDER_EMAIL },
-        to: [{ email: user.email, name: user.full_name }],
+    try {
+      await transporter.sendMail({
+        from: `"Meowvement" <${process.env.EMAIL_USER}>`,
+        to: user.email,
         subject: 'Reset your Meowvement password',
-        htmlContent: `
+        html: `
           <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; background: #FFFDF8; border: 1px solid #EDE3D2; border-radius: 14px;">
             <h2 style="margin-top: 0; color: #222;">Reset Your Password</h2>
             <p style="color: #555; line-height: 1.5;">Hi ${user.full_name},</p>
@@ -273,14 +277,11 @@ router.post('/forgot-password', async (req, res) => {
             <p style="color: #888; font-size: 12.5px;">If you did not request this, you can safely ignore this email.</p>
           </div>
         `,
-        textContent: `Hi ${user.full_name}, reset your Meowvement password here (valid for 15 minutes): ${resetLink}`,
-      }),
-    });
-
-    if (!brevoRes.ok) {
-      const errBody = await brevoRes.text();
-      console.error('Brevo API error:', errBody);
-      return res.status(502).json({ message: 'Failed to send reset email. Check sender verification in Brevo.' });
+        text: `Hi ${user.full_name}, reset your Meowvement password here (valid for 15 minutes): ${resetLink}`,
+      });
+    } catch (mailErr) {
+      console.error('Nodemailer reset email error:', mailErr);
+      return res.status(502).json({ message: 'Failed to send reset email. Check Gmail credentials in .env.' });
     }
 
     await logActivity(req, user.id, 'Password Reset Requested', 'Users', `Reset link emailed to ${user.email}`);
@@ -291,7 +292,7 @@ router.post('/forgot-password', async (req, res) => {
   }
 });
 
-// RESET PASSWORD (verifies token from email link)
+// 6. RESET PASSWORD (verifies token from email link)
 router.post('/reset-password/:token', async (req, res) => {
   const { new_password } = req.body;
   if (!new_password || new_password.length < 8) {

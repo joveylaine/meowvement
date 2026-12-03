@@ -714,23 +714,47 @@ export default function Landing() {
     setFlipped((prev) => ({ ...prev, [num]: !prev[num] }));
   };
 
+  const clearSelectionAndFocus = (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    const sel = window.getSelection?.();
+    if (sel && sel.rangeCount > 0) {
+      sel.removeAllRanges();
+    }
+  };
+
+  const getSlideStride = (el) => {
+    if (!el) return 0;
+    const styles = window.getComputedStyle(el);
+    const gap = parseFloat(styles.columnGap || styles.gap || '0') || 0;
+    return el.clientWidth + gap;
+  };
+
   const handleFeaturesScroll = () => {
     const el = featuresRef.current;
-    if (!el || el.clientWidth === 0) return;
-    const nextIndex = Math.round(el.scrollLeft / el.clientWidth);
+    const stride = getSlideStride(el);
+    if (!el || stride === 0) return;
+    const nextIndex = Math.round(el.scrollLeft / stride);
     const bounded = Math.max(0, Math.min(FLIP_CARDS.length - 1, nextIndex));
     if (bounded !== activeSlide) {
       setActiveSlide(bounded);
     }
   };
 
-  const scrollToCard = (index) => {
+  const scrollToCard = (index, e) => {
+    clearSelectionAndFocus(e);
+    if (index < 0 || index >= FLIP_CARDS.length) return;
     const el = featuresRef.current;
-    const bounded = Math.max(0, Math.min(FLIP_CARDS.length - 1, index));
-    if (el) {
-      el.scrollTo({ left: bounded * el.clientWidth, behavior: 'smooth' });
+    const stride = getSlideStride(el);
+    if (el && stride > 0) {
+      el.scrollTo({ left: index * stride, behavior: 'smooth' });
     }
-    setActiveSlide(bounded);
+    setActiveSlide(index);
   };
 
   return (
@@ -768,6 +792,8 @@ export default function Landing() {
           line-height: 1;
           text-decoration: none;
           cursor: pointer;
+          user-select: none;
+          -webkit-user-select: none;
           transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
         }
         .mv-nav-pill-light {
@@ -900,17 +926,40 @@ export default function Landing() {
         .landing-hero .hero-cta {
           gap: 14px !important;
           margin-bottom: 28px !important;
+          user-select: none;
+          -webkit-user-select: none;
         }
         .landing-hero .hero-btn {
           font-size: 15px !important;
           padding: 12px 28px !important;
           border-radius: 14px !important;
           box-shadow: 0 8px 20px rgba(61, 44, 24, 0.14);
+          user-select: none;
+          -webkit-user-select: none;
+          -webkit-touch-callout: none;
+          touch-action: manipulation;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .landing-hero .hero-btn:focus {
+          outline: none;
+        }
+        @media (hover: none) {
+          .landing-hero .hero-btn:hover {
+            background: var(--gold) !important;
+            color: var(--black) !important;
+            transform: none !important;
+          }
+          .landing-hero .hero-btn.white-btn:hover {
+            background: var(--white) !important;
+            color: var(--black) !important;
+          }
         }
         .mv-features-carousel {
           width: 100%;
           max-width: 1040px;
           position: relative;
+          user-select: none;
+          -webkit-user-select: none;
         }
         .landing-hero .hero-features {
           width: 100% !important;
@@ -981,6 +1030,7 @@ export default function Landing() {
           height: 248px;
           cursor: pointer;
           user-select: none;
+          -webkit-user-select: none;
           outline: none;
           background: transparent !important;
           border: none !important;
@@ -1622,10 +1672,10 @@ export default function Landing() {
             font-size: 14px !important;
           }
 
-          /* Single-Card Mobile Carousel with Balanced Shadow & Side Arrows */
+          /* Single-Card Mobile Carousel */
           .mv-features-carousel {
             width: 100%;
-            max-width: 376px;
+            max-width: 360px;
             margin: 0 auto;
             padding: 0 18px;
             box-sizing: border-box;
@@ -1637,11 +1687,11 @@ export default function Landing() {
             width: 100% !important;
             max-width: 100% !important;
             margin: 0 !important;
-            padding: 8px 12px 18px !important;
-            gap: 24px !important;
+            padding: 6px 0 18px !important;
+            gap: 16px !important;
             overflow-x: auto !important;
             scroll-snap-type: x mandatory;
-            scroll-padding-inline: 12px;
+            scroll-padding-inline: 0;
             scroll-behavior: smooth;
             -webkit-overflow-scrolling: touch;
             scrollbar-width: none;
@@ -1659,7 +1709,7 @@ export default function Landing() {
             scroll-snap-stop: always;
           }
           .mv-flip-face {
-            box-shadow: 0 8px 18px rgba(61, 44, 24, 0.12), 0 2px 5px rgba(61, 44, 24, 0.05) !important;
+            box-shadow: 0 8px 16px -4px rgba(61, 44, 24, 0.14), 0 2px 6px rgba(61, 44, 24, 0.06) !important;
           }
           .mv-card-cat-svg {
             width: 120px;
@@ -1673,7 +1723,7 @@ export default function Landing() {
             align-items: center;
             justify-content: center;
             position: absolute;
-            top: calc(50% - 5px);
+            top: calc(50% - 6px);
             transform: translateY(-50%);
             z-index: 6;
             width: 34px;
@@ -1685,21 +1735,27 @@ export default function Landing() {
             box-shadow: 0 4px 12px rgba(42, 36, 30, 0.16);
             cursor: pointer;
             padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
             transition: transform 0.16s ease, opacity 0.16s ease, background-color 0.16s ease;
           }
           .mv-carousel-arrow.prev {
-            left: 12px;
+            left: 2px;
           }
           .mv-carousel-arrow.next {
-            right: 12px;
+            right: 2px;
           }
-          .mv-carousel-arrow:active:not(:disabled) {
+          .mv-carousel-arrow:active:not([aria-disabled="true"]) {
             transform: translateY(-50%) scale(0.93);
             background: #FFF3D6;
           }
-          .mv-carousel-arrow:disabled {
+          .mv-carousel-arrow[aria-disabled="true"] {
             opacity: 0.42;
             cursor: default;
+            pointer-events: none;
           }
           .mv-carousel-dots {
             display: flex;
@@ -1707,6 +1763,8 @@ export default function Landing() {
             justify-content: center;
             gap: 8px;
             margin-top: 2px;
+            user-select: none;
+            -webkit-user-select: none;
           }
           .mv-carousel-dot {
             width: 8px;
@@ -1716,6 +1774,8 @@ export default function Landing() {
             padding: 0;
             background: rgba(42, 36, 30, 0.24);
             cursor: pointer;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
             transition: width 0.25s ease, background-color 0.25s ease;
           }
           .mv-carousel-dot.is-active {
@@ -1949,9 +2009,11 @@ export default function Landing() {
           <div className="mv-features-carousel">
             <button
               type="button"
+              tabIndex={-1}
               className="mv-carousel-arrow prev"
-              onClick={() => scrollToCard(activeSlide - 1)}
-              disabled={activeSlide === 0}
+              onPointerDown={clearSelectionAndFocus}
+              onClick={(e) => scrollToCard(activeSlide - 1, e)}
+              aria-disabled={activeSlide === 0}
               aria-label="Previous feature card"
             >
               <ChevronIcon direction="left" size={18} />
@@ -2019,9 +2081,11 @@ export default function Landing() {
 
             <button
               type="button"
+              tabIndex={-1}
               className="mv-carousel-arrow next"
-              onClick={() => scrollToCard(activeSlide + 1)}
-              disabled={activeSlide === FLIP_CARDS.length - 1}
+              onPointerDown={clearSelectionAndFocus}
+              onClick={(e) => scrollToCard(activeSlide + 1, e)}
+              aria-disabled={activeSlide === FLIP_CARDS.length - 1}
               aria-label="Next feature card"
             >
               <ChevronIcon direction="right" size={18} />
@@ -2034,8 +2098,10 @@ export default function Landing() {
               <button
                 key={card.num}
                 type="button"
+                tabIndex={-1}
                 className={`mv-carousel-dot ${activeSlide === index ? 'is-active' : ''}`}
-                onClick={() => scrollToCard(index)}
+                onPointerDown={clearSelectionAndFocus}
+                onClick={(e) => scrollToCard(index, e)}
                 aria-label={`View ${card.title}`}
                 aria-selected={activeSlide === index}
               />

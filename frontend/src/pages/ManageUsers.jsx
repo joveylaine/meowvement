@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useDialog } from '../components/DialogProvider';
-import { getSavedCatAvatar } from '../components/CatAvatar';
+import CatAvatar, { getSavedCatAvatar } from '../components/CatAvatar';
 import SuccessDialog from '../components/SuccessDialog';
 import EmptyState from '../components/EmptyState';
 
@@ -25,15 +25,6 @@ const roleBadgeStyle = (role) =>
   role === 'admin'
     ? { background: '#1E1C1A', color: '#F0B65A' }
     : { background: '#DCE8FF', color: '#1D4E9E' };
-
-function getInitials(name) {
-  return (name || 'U')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((n) => n[0].toUpperCase())
-    .join('');
-}
 
 export default function ManageUsers() {
   const { confirm, notify } = useDialog();
@@ -457,10 +448,15 @@ export default function ManageUsers() {
                 {filteredUsers.map((u) => (
                   <tr key={u.id}>
                     <td>
-                      <strong>{u.full_name}</strong>
-                      {u.id === me?.id && (
-                        <span className="muted" style={{ fontSize: 12 }}> (you)</span>
-                      )}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <CatAvatar avatarId={u.avatar_id || 'initials'} name={u.full_name} size={34} />
+                        <div>
+                          <strong>{u.full_name}</strong>
+                          {u.id === me?.id && (
+                            <span className="muted" style={{ fontSize: 12 }}> (you)</span>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td>{u.email}</td>
                     <td className="nowrap">{u.contact_number || '-'}</td>
@@ -493,17 +489,14 @@ export default function ManageUsers() {
                     <div
                       className="m-report-thumb"
                       style={{
-                        background: u.role === 'admin' ? '#1E1C1A' : '#FFF0D1',
-                        color: u.role === 'admin' ? '#F0B65A' : '#8A5300',
+                        background: 'var(--white)',
                         border: '1px solid #E5D4B3',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        fontSize: 20,
-                        fontWeight: 800,
                       }}
                     >
-                      {getInitials(u.full_name)}
+                      <CatAvatar avatarId={u.avatar_id || 'initials'} name={u.full_name} size={46} />
                     </div>
 
                     <div className="m-report-title-col">

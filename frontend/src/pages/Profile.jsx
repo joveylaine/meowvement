@@ -22,8 +22,11 @@ export default function Profile() {
   useEffect(() => {
     api.get('/users/me')
       .then((res) => {
+        const uid = res.data.id || user?.id;
+        const resolvedAvatar = res.data.avatar_id || getSavedCatAvatar(uid);
         setProfile(res.data);
-        setSelectedAvatar(getSavedCatAvatar(res.data.id || user?.id));
+        setSelectedAvatar(resolvedAvatar);
+        saveCatAvatar(uid, resolvedAvatar);
         setForm({
           full_name: res.data.full_name,
           contact_number: res.data.contact_number || '',
@@ -42,10 +45,15 @@ export default function Profile() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [successModal]);
 
-  const handleAvatarSelect = (avatarId) => {
+  const handleAvatarSelect = async (avatarId) => {
     const uid = profile?.id || user?.id;
     setSelectedAvatar(avatarId);
     saveCatAvatar(uid, avatarId);
+    try {
+      await api.patch('/users/me/avatar', { avatar_id: avatarId });
+    } catch (err) {
+      console.error('Could not sync avatar:', err);
+    }
   };
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -55,7 +63,7 @@ export default function Profile() {
     e.preventDefault();
     setError('');
     try {
-      const res = await api.put('/users/me', form);
+      const res = await api.put('/users/me', { ...form, avatar_id: selectedAvatar });
       updateUser({ full_name: res.data.full_name });
       setSuccessModal({
         eyebrow: 'Account Updated',
