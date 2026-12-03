@@ -18,6 +18,23 @@ const badgeClass = (s) => `badge status-${(s || '').replace(/\s+/g, '-').toLower
 const ACTIVE_STATUSES = ['Pending'];
 const HISTORY_STATUSES = ['Approved', 'Rejected', 'Cancelled'];
 
+function getAdopterName(req) {
+  if (req?.full_name) return req.full_name;
+  if (req?.adopter_name) return req.adopter_name;
+  try {
+    const token = sessionStorage.getItem('token') || localStorage.getItem('token');
+    if (token) {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      if (payload.full_name) return payload.full_name;
+      if (payload.name) return payload.name;
+      if (payload.email) return payload.email.split('@')[0];
+    }
+  } catch {
+    // ignore token parse errors
+  }
+  return 'Registered Meowvement Adopter';
+}
+
 export default function MyRequests() {
   const { confirm, notify } = useDialog();
 
@@ -26,6 +43,7 @@ export default function MyRequests() {
   const [tab, setTab] = useState('active');
   const [editing, setEditing] = useState(null);
   const [previewReq, setPreviewReq] = useState(null);
+  const [certReq, setCertReq] = useState(null);
   const [zoom, setZoom] = useState(1);
   const [form, setForm] = useState({ home_type: '', pet_experience: '', contact_number: '', reason: '' });
   const [error, setError] = useState('');
@@ -52,7 +70,8 @@ export default function MyRequests() {
   useEffect(() => {
     const handleKey = (e) => {
       if (e.key === 'Escape') {
-        if (previewReq) setPreviewReq(null);
+        if (certReq) setCertReq(null);
+        else if (previewReq) setPreviewReq(null);
         else if (editing) setEditing(null);
       } else if (previewReq) {
         if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(3, +(z + 0.5).toFixed(1)));
@@ -60,9 +79,9 @@ export default function MyRequests() {
         else if (e.key === '0') setZoom(1);
       }
     };
-    if (previewReq || editing) window.addEventListener('keydown', handleKey);
+    if (previewReq || editing || certReq) window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [previewReq, editing]);
+  }, [previewReq, editing, certReq]);
 
   const openLightbox = (r) => {
     setZoom(1);
@@ -180,6 +199,223 @@ export default function MyRequests() {
           );
         })}
       </div>
+
+      {/* Digital Adoption Certificate Modal */}
+      {certReq && (
+        <div
+          className="modal-backdrop"
+          style={{ zIndex: 1060, padding: 16 }}
+          onClick={() => setCertReq(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Adoption Certificate for ${certReq.cat_name}`}
+        >
+          <style>{`
+            @media print {
+              body * { visibility: hidden !important; }
+              #adoption-certificate-sheet, #adoption-certificate-sheet * { visibility: visible !important; }
+              #adoption-certificate-sheet {
+                position: fixed !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+              }
+              .no-print-cert { display: none !important; }
+            }
+          `}</style>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: '100%',
+              maxWidth: 660,
+              background: '#fff',
+              borderRadius: 16,
+              overflow: 'hidden',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.28)',
+            }}
+          >
+            <div
+              id="adoption-certificate-sheet"
+              style={{
+                background: 'linear-gradient(180deg, #fffdf8 0%, #fdf6e9 100%)',
+                padding: '28px 28px 24px',
+                border: '8px double #c89b3c',
+                margin: 14,
+                borderRadius: 10,
+                textAlign: 'center',
+                color: '#2c221e',
+                position: 'relative',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: 2.5,
+                  textTransform: 'uppercase',
+                  color: '#9a6b21',
+                }}
+              >
+                Meowvement Cat Rescue &amp; Shelter
+              </div>
+
+              <h2
+                style={{
+                  margin: '6px 0 4px',
+                  fontSize: 26,
+                  fontFamily: 'Georgia, serif',
+                  color: '#3b2416',
+                }}
+              >
+                Certificate of Official Adoption
+              </h2>
+
+              <p style={{ margin: '0 0 18px', fontSize: 12.5, color: '#6e5a4f' }}>
+                Certificate No. <strong>MV-{new Date(certReq.created_at).getFullYear()}-{String(certReq.id).padStart(4, '0')}</strong>
+              </p>
+
+              {certReq.cat_photo && (
+                <img
+                  src={getPhotoUrl(certReq.cat_photo)}
+                  alt={certReq.cat_name}
+                  style={{
+                    width: 108,
+                    height: 108,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    border: '4px solid #c89b3c',
+                    boxShadow: '0 6px 18px rgba(0,0,0,0.12)',
+                    marginBottom: 14,
+                  }}
+                />
+              )}
+
+              <p style={{ margin: '4px 0', fontSize: 13.5, color: '#5c493e' }}>
+                This document proudly certifies that
+              </p>
+
+              <div
+                style={{
+                  fontSize: 21,
+                  fontWeight: 700,
+                  color: '#2c221e',
+                  borderBottom: '1px solid #d9c39e',
+                  display: 'inline-block',
+                  padding: '2px 24px 4px',
+                  margin: '4px 0 10px',
+                  textTransform: 'capitalize',
+                }}
+              >
+                {getAdopterName(certReq)}
+              </div>
+
+              <p style={{ margin: '4px 0', fontSize: 13.5, color: '#5c493e' }}>
+                has officially welcomed into a loving forever home
+              </p>
+
+              <div
+                style={{
+                  fontSize: 28,
+                  fontWeight: 800,
+                  fontFamily: 'Georgia, serif',
+                  color: '#b45309',
+                  margin: '4px 0 14px',
+                  textTransform: 'capitalize',
+                }}
+              >
+                {certReq.cat_name}
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gap: 10,
+                  background: 'rgba(255,255,255,0.75)',
+                  border: '1px solid #ead8b8',
+                  borderRadius: 8,
+                  padding: '10px 12px',
+                  marginBottom: 18,
+                  fontSize: 12,
+                }}
+              >
+                <div>
+                  <div style={{ color: '#8a7366', fontSize: 11 }}>Date Approved</div>
+                  <strong>
+                    {new Date(certReq.updated_at || certReq.created_at).toLocaleDateString('en-US', {
+                      month: 'short',
+                      day: 'numeric',
+                      year: 'numeric',
+                    })}
+                  </strong>
+                </div>
+                <div>
+                  <div style={{ color: '#8a7366', fontSize: 11 }}>Home Environment</div>
+                  <strong>{certReq.home_type}</strong>
+                </div>
+                <div>
+                  <div style={{ color: '#8a7366', fontSize: 11 }}>Shelter Status</div>
+                  <strong style={{ color: '#15803d' }}>Verified &amp; Approved</strong>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-end',
+                  paddingTop: 8,
+                  fontSize: 11.5,
+                  color: '#6e5a4f',
+                }}
+              >
+                <div style={{ textAlign: 'left' }}>
+                  <div style={{ borderTop: '1px solid #8a7366', paddingTop: 4, minWidth: 150 }}>
+                    Meowvement Shelter Admin
+                  </div>
+                  <span style={{ fontSize: 10.5 }}>Authorized Adoption Coordinator</span>
+                </div>
+
+                <div
+                  style={{
+                    border: '2px solid #15803d',
+                    color: '#15803d',
+                    borderRadius: 999,
+                    padding: '4px 12px',
+                    fontWeight: 700,
+                    fontSize: 11,
+                    letterSpacing: 1,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  &#10003; Official Seal
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="no-print-cert"
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: 10,
+                padding: '0 16px 16px',
+              }}
+            >
+              <button type="button" className="btn secondary" onClick={() => setCertReq(null)}>
+                Close
+              </button>
+              <button type="button" className="btn" onClick={() => window.print()}>
+                Print / Save as PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Zoomable Cat Photo Lightbox */}
       {previewReq && previewReq.cat_photo && (
@@ -429,6 +665,10 @@ export default function MyRequests() {
                           <button className="btn small" onClick={() => openEdit(r)}>Edit</button>{' '}
                           <button className="btn small danger" onClick={() => handleCancel(r)}>Cancel request</button>
                         </>
+                      ) : r.status === 'Approved' ? (
+                        <button type="button" className="btn small" onClick={() => setCertReq(r)}>
+                          View Certificate
+                        </button>
                       ) : (
                         <span className="muted">Locked</span>
                       )}
@@ -509,14 +749,20 @@ export default function MyRequests() {
                           Cancel Request
                         </button>
                       </>
+                    ) : r.status === 'Approved' ? (
+                      <button
+                        type="button"
+                        className="btn small m-report-full-btn"
+                        onClick={() => setCertReq(r)}
+                      >
+                        View Adoption Certificate
+                      </button>
                     ) : (
                       <span
                         className="muted m-report-full-btn"
                         style={{ textAlign: 'center', fontSize: 12.5, padding: '6px 0' }}
                       >
-                        {r.status === 'Approved'
-                          ? '✓ Approved — contact shelter for pickup details'
-                          : 'This request is closed'}
+                        This request is closed
                       </span>
                     )}
                   </div>
