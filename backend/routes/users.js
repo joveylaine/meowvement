@@ -132,7 +132,10 @@ router.get('/', verifyToken, requireAdmin, async (req, res) => {
     sql += ' AND (full_name LIKE ? OR email LIKE ?)';
     params.push(`%${search}%`, `%${search}%`);
   }
-  sql += ' ORDER BY created_at DESC';
+  sql += ` ORDER BY
+             CASE WHEN role = 'admin' THEN 1 ELSE 0 END ASC,
+             created_at DESC,
+             id DESC`;
 
   try {
     const [rows] = await db.query(sql, params);

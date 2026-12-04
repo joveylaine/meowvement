@@ -90,14 +90,30 @@ export default function ManageUsers() {
 
   const filteredUsers = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
-    return users.filter((u) => {
+    const filtered = users.filter((u) => {
       if (filters.role && u.role !== filters.role) return false;
       if (!q) return true;
 
       const haystack = `${u.full_name || ''} ${u.email || ''} ${u.contact_number || ''} ${u.address || ''} #${u.id}`.toLowerCase();
       return haystack.includes(q);
     });
-  }, [users, filters]);
+
+    // Clients on top (newest first), Admins at the bottom with newer admins directly above Head Admin
+    return [...filtered].sort((a, b) => {
+      const rankA = a.role === 'admin' ? 1 : 0;
+      const rankB = b.role === 'admin' ? 1 : 0;
+      if (rankA !== rankB) return rankA - rankB;
+
+      if (a.role === 'admin') {
+        if (Number(a.id) === headAdminId) return 1;
+        if (Number(b.id) === headAdminId) return -1;
+      }
+
+      const dateDiff = String(b.registered || '').localeCompare(String(a.registered || ''));
+      if (dateDiff !== 0) return dateDiff;
+      return Number(b.id) - Number(a.id);
+    });
+  }, [users, filters, headAdminId]);
 
   const hasActiveFilters = Boolean(filters.search.trim() || filters.role);
 
