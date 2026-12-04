@@ -18,6 +18,14 @@ function checkProfile(b) {
   return null;
 }
 
+async function isHeadAdminUser(userId) {
+  const [rows] = await db.query(
+    "SELECT MIN(id) AS headId FROM users WHERE role = 'admin'"
+  );
+  const headId = rows[0]?.headId;
+  return headId != null && Number(userId) === Number(headId);
+}
+
 /* ---------- Own profile (any logged-in user). Keep these above the /:id routes. ---------- */
 
 router.get('/me', verifyToken, async (req, res) => {
@@ -148,6 +156,10 @@ router.post('/', verifyToken, requireAdmin, async (req, res) => {
   if (!ROLES.includes(b.role)) return res.status(400).json({ message: 'Invalid role' });
 
   try {
+    if (b.role === 'admin' && !(await isHeadAdminUser(req.user.id))) {
+      return res.status(403).json({ message: 'Only the Head Admin can create admin accounts' });
+    }
+
     const email = b.email.trim().toLowerCase();
     const [existing] = await db.query('SELECT id FROM users WHERE email = ?', [email]);
     if (existing.length > 0) return res.status(409).json({ message: 'Email is already registered' });
@@ -179,13 +191,21 @@ router.put('/:id', verifyToken, requireAdmin, async (req, res) => {
   if (b.password && b.password.length < 8) {
     return res.status(400).json({ message: 'New password must be at least 8 characters' });
   }
-  if (id === req.user.id && b.role !== req.user.role) {
+  if (id === Number(req.user.id) && b.role !== req.user.role) {
     return res.status(400).json({ message: 'You cannot change your own role' });
   }
 
   try {
-    const [rows] = await db.query('SELECT id, email FROM users WHERE id = ?', [id]);
+    const [rows] = await db.query('SELECT id, email, role FROM users WHERE id = ?', [id]);
     if (!rows[0]) return res.status(404).json({ message: 'User not found' });
+
+    const requesterIsHead = await isHeadAdminUser(req.user.id);
+    if (rows[0].role === 'admin' && id !== Number(req.user.id) && !requesterIsHead) {
+      return res.status(403).json({ message: 'Only the Head Admin can modify other admin accounts' });
+    }
+    if (b.role !== rows[0].role && !requesterIsHead) {
+      return res.status(403).json({ message: 'Only the Head Admin can change user roles' });
+    }
 
     await db.query(
       'UPDATE users SET full_name = ?, contact_number = ?, address = ?, role = ? WHERE id = ?',
@@ -208,11 +228,15 @@ router.put('/:id', verifyToken, requireAdmin, async (req, res) => {
 router.delete('/:id', verifyToken, requireAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ message: 'Invalid user' });
-  if (id === req.user.id) return res.status(400).json({ message: 'You cannot delete your own account' });
+  if (id === Number(req.user.id)) return res.status(400).json({ message: 'You cannot delete your own account' });
 
   try {
-    const [rows] = await db.query('SELECT id, email FROM users WHERE id = ?', [id]);
+    const [rows] = await db.query('SELECT id, email, role FROM users WHERE id = ?', [id]);
     if (!rows[0]) return res.status(404).json({ message: 'User not found' });
+
+    if (rows[0].role === 'admin' && !(await isHeadAdminUser(req.user.id))) {
+      return res.status(403).json({ message: 'Only the Head Admin can delete admin accounts' });
+    }
 
     await db.query('DELETE FROM users WHERE id = ?', [id]);
     await logActivity(req, req.user.id, 'Deleted user', 'Users', `Deleted account of ${rows[0].email} (ID ${id})`);

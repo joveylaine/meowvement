@@ -67,6 +67,21 @@ export default function ManageUsers() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [showForm]);
 
+  // Primary (earliest) admin account acts as the Head Admin
+  const headAdminId = useMemo(() => {
+    const adminIds = users
+      .filter((u) => u.role === 'admin')
+      .map((u) => Number(u.id))
+      .filter((id) => Number.isFinite(id));
+    return adminIds.length > 0 ? Math.min(...adminIds) : null;
+  }, [users]);
+
+  const isHeadAdmin = headAdminId !== null && Number(me?.id) === headAdminId;
+
+  const canEditTarget = (u) => isHeadAdmin || u.role !== 'admin' || Number(u.id) === Number(me?.id);
+  const canDeleteTarget = (u) =>
+    Number(u.id) !== Number(me?.id) && (isHeadAdmin || u.role !== 'admin');
+
   const roleCounts = useMemo(() => ({
     '': users.length,
     client: users.filter((u) => u.role === 'client').length,
@@ -96,16 +111,24 @@ export default function ManageUsers() {
     searchInputRef.current?.focus();
   };
 
-  const handleForm = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const handleForm = (e) => {
+    const { name, value } = e.target;
+    if (name === 'role' && !isHeadAdmin) return;
+    setForm({ ...form, [name]: value });
+  };
 
   const openAdd = () => {
-    setForm(emptyForm);
+    setForm({ ...emptyForm, role: 'client' });
     setEditingId(null);
     setError('');
     setShowForm(true);
   };
 
   const openEdit = (u) => {
+    if (!canEditTarget(u)) {
+      notify('Only the Head Admin can edit other admin accounts.', 'error');
+      return;
+    }
     setForm({
       full_name: u.full_name,
       email: u.email,
@@ -124,22 +147,23 @@ export default function ManageUsers() {
     setError('');
     try {
       setSaving(true);
-      const roleLabel = form.role === 'admin' ? 'Shelter Admin' : 'Client';
+      const payload = isHeadAdmin ? form : { ...form, role: editingId ? form.role : 'client' };
+      const roleLabel = payload.role === 'admin' ? 'Shelter Admin' : 'Client';
       if (editingId) {
-        await api.put(`/users/${editingId}`, form);
+        await api.put(`/users/${editingId}`, payload);
         setShowForm(false);
         setSuccessDialog({
           eyebrow: 'Account Settings',
           title: 'User Account Updated',
-          message: `"${form.full_name}" has been updated (${roleLabel}).`,
+          message: `"${payload.full_name}" has been updated (${roleLabel}).`,
         });
       } else {
-        await api.post('/users', form);
+        await api.post('/users', payload);
         setShowForm(false);
         setSuccessDialog({
           eyebrow: 'New Shelter Account',
           title: 'User Account Created',
-          message: `A new ${roleLabel} account for "${form.full_name}" has been created.`,
+          message: `A new ${roleLabel} account for "${payload.full_name}" has been created.`,
         });
       }
       loadUsers();
@@ -151,6 +175,10 @@ export default function ManageUsers() {
   };
 
   const handleDelete = async (u) => {
+    if (!canDeleteTarget(u)) {
+      notify('Only the Head Admin can remove admin accounts.', 'error');
+      return;
+    }
     const ok = await confirm({
       title: 'Delete this account?',
       message: `${u.full_name} (${u.email}) will be permanently removed. This cannot be undone.`,
@@ -268,11 +296,16 @@ export default function ManageUsers() {
                   name="role"
                   value={form.role}
                   onChange={handleForm}
-                  disabled={editingId === me?.id}
+                  disabled={!isHeadAdmin || Number(editingId) === Number(me?.id)}
                 >
                   <option value="client">Client (Community Member)</option>
                   <option value="admin">Admin (Shelter Staff)</option>
                 </select>
+                {!isHeadAdmin && (
+                  <small className="muted" style={{ display: 'block', marginTop: 4, fontSize: 11.5 }}>
+                    Only the Head Admin can assign or modify admin roles.
+                  </small>
+                )}
               </div>
 
               <div className="review-field-group">
@@ -445,36 +478,45 @@ export default function ManageUsers() {
                 </tr>
               </thead>
               <tbody>
-                {filteredUsers.map((u) => (
-                  <tr key={u.id}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <CatAvatar avatarId={u.avatar_id || 'initials'} name={u.full_name} size={34} />
-                        <div>
-                          <strong>{u.full_name}</strong>
-                          {u.id === me?.id && (
-                            <span className="muted" style={{ fontSize: 12 }}> (you)</span>
-                          )}
+                {filteredUsers.map((u) => {
+                  const isPrimary = Number(u.id) === headAdminId;
+                  const editable = canEditTarget(u);
+                  const deletable = canDeleteTarget(u);
+                  return (
+                    <tr key={u.id}>
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <CatAvatar avatarId={u.avatar_id || 'initials'} name={u.full_name} size={34} />
+                          <div>
+                            <strong>{u.full_name}</strong>
+                            {Number(u.id) === Number(me?.id) && (
+                              <span className="muted" style={{ fontSize: 12 }}> (you)</span>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td>{u.email}</td>
-                    <td className="nowrap">{u.contact_number || '-'}</td>
-                    <td style={{ maxWidth: 260 }}>{u.address || '-'}</td>
-                    <td>
-                      <span className="badge" style={{ ...roleBadgeStyle(u.role), textTransform: 'capitalize' }}>
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="nowrap">{u.registered}</td>
-                    <td className="nowrap">
-                      <button className="btn small" onClick={() => openEdit(u)}>Edit</button>{' '}
-                      {u.id !== me?.id && (
-                        <button className="btn small danger" onClick={() => handleDelete(u)}>Delete</button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td>{u.email}</td>
+                      <td className="nowrap">{u.contact_number || '-'}</td>
+                      <td style={{ maxWidth: 260 }}>{u.address || '-'}</td>
+                      <td>
+                        <span className="badge" style={{ ...roleBadgeStyle(u.role), textTransform: 'capitalize' }}>
+                          {isPrimary ? 'Head Admin' : u.role}
+                        </span>
+                      </td>
+                      <td className="nowrap">{u.registered}</td>
+                      <td className="nowrap">
+                        {editable ? (
+                          <button className="btn small" onClick={() => openEdit(u)}>Edit</button>
+                        ) : (
+                          <span className="muted" style={{ fontSize: 12 }}>Protected</span>
+                        )}{' '}
+                        {deletable && (
+                          <button className="btn small danger" onClick={() => handleDelete(u)}>Delete</button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -482,7 +524,10 @@ export default function ManageUsers() {
           {/* Mobile Card List (<= 768px) */}
           <div className="mobile-report-cards">
             {filteredUsers.map((u) => {
-              const isMe = u.id === me?.id;
+              const isMe = Number(u.id) === Number(me?.id);
+              const isPrimary = Number(u.id) === headAdminId;
+              const editable = canEditTarget(u);
+              const deletable = canDeleteTarget(u);
               return (
                 <article key={u.id} className="m-report-card">
                   <div className="m-report-head">
@@ -503,7 +548,7 @@ export default function ManageUsers() {
                       <div className="m-report-top-line">
                         <span className="m-report-id">#{u.id}</span>
                         <span className="badge" style={{ ...roleBadgeStyle(u.role), textTransform: 'capitalize' }}>
-                          {u.role}
+                          {isPrimary ? 'Head Admin' : u.role}
                         </span>
                       </div>
                       <h4 className="m-report-address">
@@ -529,20 +574,22 @@ export default function ManageUsers() {
                     </div>
                   </div>
 
-                  <div className="m-report-actions">
-                    <button
-                      type="button"
-                      className={`btn small ${isMe ? 'm-report-full-btn' : ''}`}
-                      onClick={() => openEdit(u)}
-                    >
-                      Edit Account
-                    </button>
-                    {!isMe && (
-                      <button type="button" className="btn small danger" onClick={() => handleDelete(u)}>
-                        Delete
+                  {editable && (
+                    <div className="m-report-actions">
+                      <button
+                        type="button"
+                        className={`btn small ${!deletable ? 'm-report-full-btn' : ''}`}
+                        onClick={() => openEdit(u)}
+                      >
+                        Edit Account
                       </button>
-                    )}
-                  </div>
+                      {deletable && (
+                        <button type="button" className="btn small danger" onClick={() => handleDelete(u)}>
+                          Delete
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </article>
               );
             })}
