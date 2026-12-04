@@ -12,6 +12,7 @@ export default function Profile() {
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
+  const [savedAvatar, setSavedAvatar] = useState('initials');
   const [selectedAvatar, setSelectedAvatar] = useState('initials');
   const [form, setForm] = useState({ full_name: '', contact_number: '', address: '' });
   const [pw, setPw] = useState({ current_password: '', new_password: '', confirm: '' });
@@ -25,6 +26,7 @@ export default function Profile() {
         const uid = res.data.id || user?.id;
         const resolvedAvatar = res.data.avatar_id || getSavedCatAvatar(uid);
         setProfile(res.data);
+        setSavedAvatar(resolvedAvatar);
         setSelectedAvatar(resolvedAvatar);
         saveCatAvatar(uid, resolvedAvatar);
         setForm({
@@ -45,15 +47,8 @@ export default function Profile() {
     return () => window.removeEventListener('keydown', handleKey);
   }, [successModal]);
 
-  const handleAvatarSelect = async (avatarId) => {
-    const uid = profile?.id || user?.id;
+  const handleAvatarSelect = (avatarId) => {
     setSelectedAvatar(avatarId);
-    saveCatAvatar(uid, avatarId);
-    try {
-      await api.patch('/users/me/avatar', { avatar_id: avatarId });
-    } catch (err) {
-      console.error('Could not sync avatar:', err);
-    }
   };
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -63,12 +58,15 @@ export default function Profile() {
     e.preventDefault();
     setError('');
     try {
+      const uid = profile?.id || user?.id;
       const res = await api.put('/users/me', { ...form, avatar_id: selectedAvatar });
-      updateUser({ full_name: res.data.full_name });
+      saveCatAvatar(uid, selectedAvatar);
+      setSavedAvatar(selectedAvatar);
+      updateUser({ full_name: res.data.full_name, avatar_id: selectedAvatar });
       setSuccessModal({
         eyebrow: 'Account Updated',
         title: 'Profile Details Saved',
-        message: 'Your personal details have been updated and saved to your Meowvement account.',
+        message: 'Your personal details and profile picture have been saved to your Meowvement account.',
       });
     } catch (err) {
       setError(err.response?.data?.message || 'Something went wrong');
@@ -105,6 +103,7 @@ export default function Profile() {
   if (!profile) return error ? <p className="error">{error}</p> : <p className="muted">Loading...</p>;
 
   const activeAvatarObj = CAT_AVATARS.find((a) => a.id === selectedAvatar) || CAT_AVATARS[0];
+  const hasUnsavedAvatar = selectedAvatar !== savedAvatar;
 
   return (
     <div style={{ maxWidth: 960 }}>
@@ -130,7 +129,7 @@ export default function Profile() {
             <div className="mv-dialog-top">
               <div className="mv-dialog-cat">
                 <CatAvatar
-                  avatarId={selectedAvatar}
+                  avatarId={savedAvatar}
                   name={form.full_name || profile.full_name}
                   size={40}
                 />
@@ -198,7 +197,10 @@ export default function Profile() {
           <div>
             <h3 style={{ margin: 0 }}>Profile Picture</h3>
             <p className="muted" style={{ margin: '2px 0 0', fontSize: 13 }}>
-              Selected: <strong>{activeAvatarObj.label}</strong> &mdash; choose a cat avatar for your account
+              Selected: <strong>{activeAvatarObj.label}</strong> &mdash;{' '}
+              {hasUnsavedAvatar
+                ? 'click "Save changes" below to apply your new avatar'
+                : 'choose a cat avatar for your account'}
             </p>
           </div>
         </div>

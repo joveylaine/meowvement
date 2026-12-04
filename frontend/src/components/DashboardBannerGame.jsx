@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getSavedCatAvatar } from './CatAvatar';
 
-const CAT_PALETTES = {
-  initials: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#2E2A27', eye: '#F0B65A', earInner: '#E5989B' },
-  void: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#2E2A27', eye: '#F0B65A', earInner: '#E5989B' },
-  tuxedo: { body: '#1E1C1A', accent: '#1E1C1A', belly: '#FFFFFF', eye: '#F0B65A', earInner: '#F4A29E' },
-  ginger: { body: '#D97724', accent: '#9A4A0E', belly: '#FFF3E0', eye: '#1E1C1A', earInner: '#F4A29E' },
-  calico: { body: '#FFFDF9', accent: '#D97724', belly: '#1E1C1A', eye: '#15803D', earInner: '#F4A29E' },
-  siamese: { body: '#E8D8C3', accent: '#4A3525', belly: '#F5ECE0', eye: '#2563EB', earInner: '#D8A499' },
-  russian: { body: '#6B7280', accent: '#4B5563', belly: '#9CA3AF', eye: '#10B981', earInner: '#E5989B' },
-  cream: { body: '#F3D5A5', accent: '#D4A359', belly: '#FFFDF9', eye: '#78350F', earInner: '#F4A29E' },
+const BLACK_CAT_PALETTE = {
+  body: '#1E1C1A',
+  accent: '#1E1C1A',
+  belly: '#2E2A27',
+  eye: '#F0B65A',
+  earInner: '#E5989B',
 };
 
 const CARE_TIPS = [
@@ -20,20 +16,23 @@ const CARE_TIPS = [
   'Tip: Slow blinks are a cat’s way of saying they trust you!',
 ];
 
-const HIGH_SCORE_KEY = 'meowvement_stray_dash_best';
+const getHighScoreKey = (userId) =>
+  userId ? `meowvement_stray_dash_best_${userId}` : 'meowvement_stray_dash_best_guest';
 
 export default function DashboardBannerGame({ userId }) {
   const canvasRef = useRef(null);
   const [mode, setMode] = useState('idle'); // 'idle' | 'playing' | 'gameover'
   const [score, setScore] = useState(0);
   const [bestScore, setBestScore] = useState(() => {
-    const saved = Number(localStorage.getItem(HIGH_SCORE_KEY));
+    const saved = Number(localStorage.getItem(getHighScoreKey(userId)));
     return Number.isFinite(saved) ? saved : 0;
   });
   const [activeTip, setActiveTip] = useState('');
 
-  const avatarId = getSavedCatAvatar(userId);
-  const palette = CAT_PALETTES[avatarId] || CAT_PALETTES.void;
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(getHighScoreKey(userId)));
+    setBestScore(Number.isFinite(saved) ? saved : 0);
+  }, [userId]);
 
   const simRef = useRef({
     catY: 0,
@@ -345,6 +344,7 @@ export default function DashboardBannerGame({ userId }) {
     };
 
     const drawCat = (x, groundY, jumpHeight, legPhase, isJumping) => {
+      const palette = BLACK_CAT_PALETTE;
       const shadowRadius = Math.max(6, 15 - jumpHeight * 0.11);
       ctx.fillStyle = 'rgba(59, 50, 44, 0.16)';
       ctx.beginPath();
@@ -444,15 +444,6 @@ export default function DashboardBannerGame({ userId }) {
       ctx.beginPath();
       ctx.arc(17, -23.1, 0.65, 0, Math.PI * 2);
       ctx.fill();
-
-      // Outline for light coats
-      if (avatarId === 'calico' || avatarId === 'cream' || avatarId === 'siamese') {
-        ctx.strokeStyle = 'rgba(35, 30, 27, 0.28)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.ellipse(0, -13, 15, 9.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
-      }
 
       ctx.restore();
     };
@@ -692,7 +683,7 @@ export default function DashboardBannerGame({ userId }) {
               setScore(finalScore);
               setBestScore((prev) => {
                 const updated = Math.max(prev, finalScore);
-                localStorage.setItem(HIGH_SCORE_KEY, String(updated));
+                localStorage.setItem(getHighScoreKey(userId), String(updated));
                 return updated;
               });
               setMode('gameover');
@@ -763,7 +754,7 @@ export default function DashboardBannerGame({ userId }) {
       cancelAnimationFrame(animId);
       observer.disconnect();
     };
-  }, [mode, palette, avatarId]);
+  }, [mode, userId]);
 
   return (
     <div
