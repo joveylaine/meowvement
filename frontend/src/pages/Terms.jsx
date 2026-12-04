@@ -111,7 +111,7 @@ export default function Terms() {
         <h3>5. Contact &amp; Execution</h3>
         <p>
           For inquiries regarding these Terms or the Development Agreement, contact Meowvement Administration at{' '}
-          <strong>support@meowvement.org</strong> or reach out through the Shelter Desk.
+          <strong>meowvement.rescue@gmail.com</strong> or reach out through the Shelter Desk.
         </p>
       </div>
     </div>
