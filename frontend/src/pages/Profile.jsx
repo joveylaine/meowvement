@@ -59,7 +59,10 @@ export default function Profile() {
     setError('');
     try {
       const uid = profile?.id || user?.id;
-      const res = await api.put('/users/me', { ...form, avatar_id: selectedAvatar });
+      const [res] = await Promise.all([
+        api.put('/users/me', { ...form, avatar_id: selectedAvatar }),
+        api.patch('/users/me/avatar', { avatar_id: selectedAvatar }),
+      ]);
       saveCatAvatar(uid, selectedAvatar);
       setSavedAvatar(selectedAvatar);
       updateUser({ full_name: res.data.full_name, avatar_id: selectedAvatar });
