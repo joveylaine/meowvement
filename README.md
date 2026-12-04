@@ -80,23 +80,6 @@ SOURCE_CODE/
 ```bash
 cd backend
 npm install
-```
-Create a `.env` file inside `backend/` with your local database and server settings:
-```env
-PORT=5000
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_mysql_password
-DB_NAME=meowvement
-JWT_SECRET=your_jwt_secret_key
-EMAIL_USER=your_sender_email@gmail.com
-EMAIL_PASS=your_app_password
-CLIENT_URL=http://localhost:5173
-```
-Seed the initial admin account (if starting with an empty database) and start the API server:
-```bash
-node seedAdmin.js
 npm start
 ```
 
@@ -104,13 +87,6 @@ npm start
 ```bash
 cd frontend
 npm install
-```
-Create a `.env` file inside `frontend/`:
-```env
-VITE_API_URL=http://localhost:5000/api
-```
-Start the Vite development server:
-```bash
 npm run dev
 ```
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5173` in your browser, or access the live deployed app at **https://meowvement.vercel.app**.
